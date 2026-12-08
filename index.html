@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>CageBall</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #05070f;
+      }
+      #game {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #status {
+        position: fixed;
+        left: 12px;
+        bottom: 10px;
+        margin: 0;
+        font: 13px/1.4 system-ui, sans-serif;
+        color: #9fb4d8;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <p id="status">Startar…</p>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
