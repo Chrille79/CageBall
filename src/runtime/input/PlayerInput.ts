@@ -15,6 +15,8 @@ export interface PlayerCommands {
   readonly pass: boolean;
   readonly shoot: boolean;
   readonly tackle: boolean;
+  /** Switch to the teammate closest to the ball. */
+  readonly switchPlayer: boolean;
 }
 
 const KEYS = {
@@ -26,6 +28,7 @@ const KEYS = {
   pass: ['KeyJ'],
   shoot: ['KeyK'],
   tackle: ['KeyL'],
+  switchPlayer: ['KeyQ'],
 } as const;
 
 const ALL_KEYS = new Set<string>(Object.values(KEYS).flat());
@@ -33,7 +36,7 @@ const ALL_KEYS = new Set<string>(Object.values(KEYS).flat());
 /**
  * Reads one person's gamepad, with the keyboard as a backup, and turns it into commands.
  * Same buttons as the prototype: left stick to move, right trigger to sprint,
- * A to pass, B to shoot and X to tackle.
+ * A to pass, B to shoot, X to tackle and the left bumper to switch player.
  */
 export class PlayerInput {
   private readonly controls;
@@ -78,6 +81,7 @@ export class PlayerInput {
     let pass = pressed(KEYS.pass);
     let shoot = pressed(KEYS.shoot);
     let tackle = pressed(KEYS.tackle);
+    let switchPlayer = pressed(KEYS.switchPlayer);
     this.pressedKeys.clear();
 
     const pad = this.firstGamepad();
@@ -93,11 +97,12 @@ export class PlayerInput {
       pass ||= this.wentDown(pad, GamepadButton.A);
       shoot ||= this.wentDown(pad, GamepadButton.B);
       tackle ||= this.wentDown(pad, GamepadButton.X);
+      switchPlayer ||= this.wentDown(pad, GamepadButton.LeftBumper);
     } else {
       this.heldButtons.clear();
     }
 
-    return { moveX, moveY, sprint, pass, shoot, tackle };
+    return { moveX, moveY, sprint, pass, shoot, tackle, switchPlayer };
   }
 
   private firstGamepad(): Gamepad | undefined {
