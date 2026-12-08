@@ -29,9 +29,11 @@ export class Lighting {
     );
     this.floodlight = new DirectionalLight(glowColor(palette.floodlight));
     this.floodlight.castShadow = true;
-    this.floodlight.shadow.mapSize.set(2048, 2048);
-    this.floodlight.shadow.bias = -0.0005;
-    this.floodlight.shadow.normalBias = 0.03;
+    // A fine shadow map and small margins, so that shadows reach all the way in under
+    // the ball and the players' feet. Larger margins leave a bright patch there.
+    this.floodlight.shadow.mapSize.set(4096, 4096);
+    this.floodlight.shadow.bias = -0.00005;
+    this.floodlight.shadow.normalBias = 0.015;
     this.group.add(this.night, this.floodlight, this.floodlight.target);
 
     this.apply();
