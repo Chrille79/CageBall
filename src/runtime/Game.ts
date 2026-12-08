@@ -1,7 +1,6 @@
 import { Scene } from 'three/webgpu';
 import { allSettings } from '../content/settings';
 import { arenaSettings } from '../content/settings/arena';
-import { fixture } from '../content/teams';
 import {
   arenaLookSettings,
   energyFieldSettings,
@@ -9,7 +8,6 @@ import {
 } from '../content/settings/look';
 import { SettingsStore } from '../core/settings/Settings';
 import { MatchPhase } from '../core/match/MatchFlow';
-import { Team } from '../core/Team';
 import { ArenaColliders } from './arena/ArenaColliders';
 import { readArenaDimensions } from './arena/arenaDimensions';
 import { ArenaVisuals } from './arena/ArenaVisuals';
@@ -17,6 +15,7 @@ import { EnergyFieldEffects } from './arena/EnergyFieldEffects';
 import { Ball } from './ball/Ball';
 import { MatchCamera } from './camera/MatchCamera';
 import { MatchHud } from './hud/MatchHud';
+import { TeamSelect } from './hud/TeamSelect';
 import { Match } from './match/Match';
 import { createRenderer, type RendererBackend } from './createRenderer';
 import { ButtonInput, GamepadButton } from './input/ButtonInput';
@@ -35,13 +34,18 @@ import { settingUniforms } from './settings/settingUniforms';
 /** A frame never counts as longer than this, so a pause or a hidden tab does not make things jump. */
 const MAX_FRAME_TIME = 0.1;
 
+/** The game is made for up to this many people on the same sofa. */
+const MAX_PEOPLE = 4;
+
 export interface GameHandle {
   readonly backend: RendererBackend;
   readonly settings: SettingsStore;
   readonly ball: Ball;
   readonly match: Match;
-  /** The person at the gamepad or keyboard. */
-  readonly human: HumanController;
+  /** Everyone who plays right now, in the order they joined. */
+  readonly humans: readonly HumanController[];
+  /** The screen where people pick teams. */
+  readonly teamSelect: TeamSelect;
   readonly camera: MatchCamera;
   readonly panel: SettingsPanel;
 }
@@ -72,17 +76,52 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
 
   // Both teams, with the computer steering everyone the person does not.
   const match = new Match(settings, physics, ball, characters);
-  const human = new HumanController(
-    settings,
-    new PlayerInput(window, settings),
-    camera.camera,
-    match,
-    Team.Home,
-  );
-  const marker = new ControlMarker(settings, human, fixture.home.color);
-  const hud = new MatchHud(overlay, settings, match, human, camera.camera);
-  scene.add(match.group, marker.mesh);
-  match.flow.restart();
+  const hud = new MatchHud(overlay, settings, match, camera.camera);
+  scene.add(match.group);
+
+  // The people who play. They are put together when a match starts, from the picks in the lobby.
+  interface Person {
+    readonly input: PlayerInput;
+    readonly controller: HumanController;
+    readonly marker: ControlMarker;
+  }
+  let people: Person[] = [];
+  const humans: HumanController[] = [];
+  const teamSelect = new TeamSelect(overlay, window, match, MAX_PEOPLE);
+
+  const sendEveryoneHome = (): void => {
+    for (const person of people) {
+      person.input.dispose();
+      person.controller.dispose();
+      person.marker.dispose();
+    }
+    people = [];
+    humans.length = 0;
+    hud.setControllers(humans);
+  };
+  const openTeamSelect = (): void => {
+    sendEveryoneHome();
+    match.backToStart();
+    teamSelect.show();
+  };
+  const startMatch = (): void => {
+    if (!teamSelect.lobby.canStart) {
+      return;
+    }
+
+    teamSelect.hide();
+    people = teamSelect.picks().map(({ device, team }) => {
+      const input = new PlayerInput(window, settings, device);
+      const controller = new HumanController(settings, input, camera.camera, match, team);
+      const marker = new ControlMarker(settings, controller, match.teamOf(team).color);
+      scene.add(marker.mesh);
+      return { input, controller, marker };
+    });
+    humans.push(...people.map((person) => person.controller));
+    hud.setControllers(humans);
+    match.flow.restart();
+  };
+  openTeamSelect();
 
   // Effects listen to events. Nothing in the ball knows that the field lights up.
   ball.energyFieldHit.subscribe(({ info, point }) => fieldEffects.showHit(point, info.strength));
@@ -123,13 +162,23 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   input.bind({
     keys: ['KeyR'],
     buttons: [GamepadButton.Y],
-    // During a match this is a new kickoff, after the final whistle a whole new match.
-    onPress: () => (match.flow.phase === MatchPhase.Finished ? match.flow.restart() : match.flow.startKickoff()),
+    // Starts the match from the team screen. During a match it is a new kickoff,
+    // and after the final whistle it leads back to the team screen.
+    onPress: () => {
+      if (teamSelect.open) {
+        startMatch();
+      } else if (match.flow.phase === MatchPhase.Finished) {
+        openTeamSelect();
+      } else {
+        match.flow.startKickoff();
+      }
+    },
   });
   input.bind({ keys: ['Digit1', 'Numpad1'], onPress: () => camera.showView(1) });
   input.bind({ keys: ['Digit2', 'Numpad2'], onPress: () => camera.showView(2) });
   input.bind({ buttons: [GamepadButton.View], onPress: () => camera.showNextView() });
   input.bind({ keys: ['KeyP'], buttons: [GamepadButton.Menu], onPress: () => panel.toggle() });
+  input.bind({ keys: ['KeyT'], onPress: () => !teamSelect.open && openTeamSelect() });
 
   const resize = (): void => {
     const width = window.innerWidth;
@@ -149,12 +198,17 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
     elapsed += frameTime;
 
     input.update();
-    human.update(frameTime);
+    teamSelect.update();
+    for (const person of people) {
+      person.controller.update(frameTime);
+    }
     rebuildArena();
     const blend = physics.advance(frameTime);
     ball.updateVisual(blend);
     match.updateVisuals(blend, frameTime);
-    marker.update(frameTime);
+    for (const person of people) {
+      person.marker.update(frameTime);
+    }
     fieldEffects.update(elapsed);
     camera.update(frameTime);
     sky.follow(camera.camera);
@@ -162,5 +216,5 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
     picture.render();
   });
 
-  return { backend, settings, ball, match, human, camera, panel };
+  return { backend, settings, ball, match, humans, teamSelect, camera, panel };
 }

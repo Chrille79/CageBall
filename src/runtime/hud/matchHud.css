@@ -59,6 +59,20 @@
   pointer-events: none;
 }
 
+.match-hud__tag {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  min-width: 1.5em;
+  border: 0.4vh solid;
+  border-radius: 50%;
+  background: rgb(5 7 15 / 0.8);
+  color: #fff;
+  font: 800 2.6vh/1.5 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+.match-hud__tag[hidden],
 .match-hud__banner[hidden],
 .match-hud__arrow[hidden] {
   display: none;

@@ -41,6 +41,7 @@ export class Match implements AiMatchView {
   private readonly away: Player[] = [];
   private readonly figures: PlayerCharacter[] = [];
   private readonly computers = new Map<Player, AiController>();
+  private readonly steered = new Set<Player>();
   private dimensions: ArenaDimensions;
 
   constructor(
@@ -124,6 +125,22 @@ export class Match implements AiMatchView {
     if (computer) {
       computer.paused = paused;
     }
+    if (paused) {
+      this.steered.add(player);
+    } else {
+      this.steered.delete(player);
+    }
+  }
+
+  /** True while a person steers the player. */
+  isSteered(player: Player): boolean {
+    return this.steered.has(player);
+  }
+
+  /** Ends the match and puts everyone in the formation, waiting for a new match to start. */
+  backToStart(): void {
+    this.flow.stop();
+    this.lineUp();
   }
 
   /** Call once per drawn frame, after the physics. */

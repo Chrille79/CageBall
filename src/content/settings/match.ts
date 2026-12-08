@@ -231,6 +231,15 @@ export const pointerSettings = defineSettings('pointer', 'Pilen mot din spelare'
     max: 3,
     default: 1,
   },
+  tagHeight: {
+    label: 'Siffrans höjd',
+    description:
+      'När flera personer spelar får var och en en siffra över sin spelare. Så här högt över gräset sitter siffran, i meter.',
+    min: 1,
+    max: 5,
+    default: 2.4,
+    step: 0.05,
+  },
   pulseSpeed: {
     label: 'Pulsens fart',
     description: 'Hur fort pilen pulserar. 0 = ingen puls.',

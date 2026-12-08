@@ -12,3 +12,20 @@ export const matchTexts = {
   secondHalf: '2:a halvlek',
   playAgain: 'Tryck Y på handkontrollen eller R för ny match',
 } as const;
+
+/** The words on the screen where people pick teams. */
+export const lobbyTexts = {
+  title: 'VÄLJ LAG',
+  undecided: 'Väljer…',
+  keyboard: 'Tangentbord',
+  /** `{number}` becomes the gamepad's number. */
+  gamepad: 'Handkontroll {number}',
+  /** In front of each person's name. `{number}` becomes 1, 2, 3 or 4. */
+  person: 'Spelare {number}',
+  empty: 'Datorn styr',
+  howToJoin: 'Gå med: A på handkontrollen eller J på tangentbordet',
+  howToPick: 'Välj lag: vänster eller höger · Lämna: B eller K',
+  howToStart: 'Starta matchen: Y på handkontrollen eller R',
+  nobodyYet: 'Ingen har gått med än',
+  pickFirst: 'Alla måste välja lag innan matchen kan starta',
+} as const;

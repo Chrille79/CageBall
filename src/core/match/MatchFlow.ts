@@ -161,6 +161,14 @@ export class MatchFlow {
     this.play();
   }
 
+  /** Ends the match without a final whistle and waits for a new one to start. */
+  stop(): void {
+    this.score.reset();
+    this.currentHalf = 1;
+    this.playedInHalf = 0;
+    this.currentPhase = MatchPhase.Waiting;
+  }
+
   /**
    * Calls for a kickoff right away, without touching the score or the clock.
    * During half time it starts the second half. Does nothing when no match is going on.

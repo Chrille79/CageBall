@@ -2,6 +2,7 @@ import { controlSettings } from '../../content/settings/player';
 import { applyDeadzone } from '../../core/players/PlayerMotion';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { GamepadButton } from './ButtonInput';
+import { gamepadAt, padIndexOf, type InputDevice } from './InputDevice';
 
 /** What one person asks their player to do this frame. */
 export interface PlayerCommands {
@@ -34,7 +35,7 @@ const KEYS = {
 const ALL_KEYS = new Set<string>(Object.values(KEYS).flat());
 
 /**
- * Reads one person's gamepad, with the keyboard as a backup, and turns it into commands.
+ * Reads one person's gamepad or the keyboard and turns it into commands.
  * Same buttons as the prototype: left stick to move, right trigger to sprint,
  * A to pass, B to shoot, X to tackle and the left bumper to switch player.
  */
@@ -43,24 +44,40 @@ export class PlayerInput {
   private readonly heldKeys = new Set<string>();
   private readonly pressedKeys = new Set<string>();
   private readonly heldButtons = new Set<number>();
+  private readonly padIndex: number | undefined;
+  private readonly stopListening = new AbortController();
 
-  constructor(target: Window, settings: SettingsStore) {
+  constructor(target: Window, settings: SettingsStore, device: InputDevice) {
     this.controls = settings.values(controlSettings);
+    this.padIndex = padIndexOf(device);
+    if (this.padIndex !== undefined) {
+      return;
+    }
 
-    target.addEventListener('keydown', (event) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || !ALL_KEYS.has(event.code)) {
-        return;
-      }
+    const signal = this.stopListening.signal;
+    target.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.ctrlKey || event.altKey || event.metaKey || !ALL_KEYS.has(event.code)) {
+          return;
+        }
 
-      event.preventDefault();
-      if (!event.repeat) {
-        this.heldKeys.add(event.code);
-        this.pressedKeys.add(event.code);
-      }
-    });
-    target.addEventListener('keyup', (event) => this.heldKeys.delete(event.code));
+        event.preventDefault();
+        if (!event.repeat) {
+          this.heldKeys.add(event.code);
+          this.pressedKeys.add(event.code);
+        }
+      },
+      { signal },
+    );
+    target.addEventListener('keyup', (event) => this.heldKeys.delete(event.code), { signal });
     // Keys that are let go while another window has focus would otherwise stay held.
-    target.addEventListener('blur', () => this.heldKeys.clear());
+    target.addEventListener('blur', () => this.heldKeys.clear(), { signal });
+  }
+
+  /** Stops listening to the keyboard. Call when the person no longer plays. */
+  dispose(): void {
+    this.stopListening.abort();
   }
 
   /** Call once per drawn frame. */
@@ -84,7 +101,7 @@ export class PlayerInput {
     let switchPlayer = pressed(KEYS.switchPlayer);
     this.pressedKeys.clear();
 
-    const pad = this.firstGamepad();
+    const pad = this.padIndex === undefined ? undefined : gamepadAt(this.padIndex);
     if (pad) {
       // The browser reports up on the stick as negative.
       const stick = applyDeadzone(pad.axes[0] ?? 0, -(pad.axes[1] ?? 0), this.controls.stickDeadzone);
@@ -103,15 +120,6 @@ export class PlayerInput {
     }
 
     return { moveX, moveY, sprint, pass, shoot, tackle, switchPlayer };
-  }
-
-  private firstGamepad(): Gamepad | undefined {
-    for (const pad of navigator.getGamepads()) {
-      if (pad?.connected) {
-        return pad;
-      }
-    }
-    return undefined;
   }
 
   private wentDown(pad: Gamepad, button: GamepadButton): boolean {

@@ -24,7 +24,7 @@ async function start(): Promise<void> {
   }
 
   const renderer = game.backend === 'webgpu' ? 'WebGPU' : 'WebGL (reservläge)';
-  status.textContent = `Handkontroll: spak = spring · RT = sprint · A = pass · B = skott · X = tackling · LB eller A utan boll = byt spelare · Y = ny avspark  |  Tangentbord: WASD · Skift · J · K · L · Q · R  |  1 och 2: kameravy · P: inställningar · ${renderer}`;
+  status.textContent = `Handkontroll: spak = spring · RT = sprint · A = pass · B = skott · X = tackling · LB eller A utan boll = byt spelare · Y = ny avspark  |  Tangentbord: WASD · Skift · J · K · L · Q · R  |  1 och 2: kameravy · T: välj lag · P: inställningar · ${renderer}`;
 }
 
 start().catch((error: unknown) => {

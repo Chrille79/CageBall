@@ -3,7 +3,7 @@ import type { Rgb } from '../../content/palette';
 import { pointerSettings } from '../../content/settings/match';
 import { matchTexts } from '../../content/texts';
 import { formatClock } from '../../core/hud/Clock';
-import { placeOffscreenArrow } from '../../core/hud/OffscreenArrow';
+import { placeOffscreenArrow, type ViewportPoint } from '../../core/hud/OffscreenArrow';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { Team } from '../../core/Team';
 import type { Match } from '../match/Match';
@@ -20,7 +20,9 @@ const cssColor = (rgb: Rgb): string =>
 export class MatchHud {
   private readonly pointer;
   private readonly match: Match;
-  private readonly controller: HumanController;
+  /** Everyone who plays, each with their arrow and the number over their player. */
+  private people: { controller: HumanController; arrow: HTMLElement; tag: HTMLElement }[] = [];
+  private readonly overlay: HTMLElement;
   private readonly camera: PerspectiveCamera;
   private readonly score: HTMLElement;
   private readonly clock: HTMLElement;
@@ -28,19 +30,17 @@ export class MatchHud {
   private readonly bannerTitle: HTMLElement;
   private readonly bannerLine: HTMLElement;
   private shownClock = '';
-  private readonly arrow: HTMLElement;
   private readonly point = new Vector3();
 
   constructor(
     overlay: HTMLElement,
     settings: SettingsStore,
     match: Match,
-    controller: HumanController,
     camera: PerspectiveCamera,
   ) {
     this.pointer = settings.values(pointerSettings);
     this.match = match;
-    this.controller = controller;
+    this.overlay = overlay;
     this.camera = camera;
 
     const home = match.teamOf(Team.Home);
@@ -72,12 +72,7 @@ export class MatchHud {
     this.banner.append(this.bannerTitle, this.bannerLine);
     this.banner.hidden = true;
 
-    this.arrow = document.createElement('div');
-    this.arrow.className = 'match-hud__arrow';
-    this.arrow.style.background = cssColor(match.teamOf(controller.team).color);
-    this.arrow.hidden = true;
-
-    overlay.append(scoreboard, this.banner, this.arrow);
+    overlay.append(scoreboard, this.banner);
 
     this.showScore();
     match.flow.goalScored.subscribe((team) => {
@@ -100,37 +95,72 @@ ${matchTexts.playAgain}`, color);
     });
   }
 
+  /** Tells the HUD who plays. Each person gets an arrow, and a number when there are several. */
+  setControllers(controllers: readonly HumanController[]): void {
+    for (const person of this.people) {
+      person.arrow.remove();
+      person.tag.remove();
+    }
+
+    this.people = controllers.map((controller, index) => {
+      const color = cssColor(this.match.teamOf(controller.team).color);
+      const arrow = document.createElement('div');
+      arrow.className = 'match-hud__arrow';
+      arrow.style.background = color;
+      arrow.hidden = true;
+      const tag = document.createElement('div');
+      tag.className = 'match-hud__tag';
+      tag.style.borderColor = color;
+      tag.textContent = String(index + 1);
+      tag.hidden = true;
+      this.overlay.append(arrow, tag);
+      return { controller, arrow, tag };
+    });
+  }
+
   /** Call once per drawn frame, after the camera has moved. `time` is seconds since the game started. */
   update(time: number): void {
     this.showClock();
 
     const pointer = this.pointer;
     const camera = this.camera;
-    const player = this.controller.player.root.position;
-
     camera.updateMatrixWorld();
-    this.point.set(player.x, player.y + pointer.targetHeight, player.z);
-    const behind = this.point.clone().applyMatrix4(camera.matrixWorldInverse).z > 0;
-    this.point.project(camera);
-
-    const placement = placeOffscreenArrow(
-      { x: this.point.x * 0.5 + 0.5, y: this.point.y * 0.5 + 0.5, behind },
-      camera.aspect,
-      pointer.edgeMargin,
-      pointer.showMargin,
-    );
-    this.arrow.hidden = !placement.visible;
-    if (!placement.visible) {
-      return;
-    }
-
     const pulse = 1 + Math.sin(time * pointer.pulseSpeed * Math.PI) * pointer.pulseAmount;
-    const style = this.arrow.style;
-    style.left = `${placement.x * 100}%`;
-    style.top = `${(1 - placement.y) * 100}%`;
-    style.height = `${pointer.size * pulse * 100}vh`;
-    // The placement counts angles counter-clockwise, the browser clockwise.
-    style.transform = `translate(-50%, -50%) rotate(${-placement.angle}deg)`;
+    const showTags = this.people.length > 1;
+
+    for (const { controller, arrow, tag } of this.people) {
+      const player = controller.player.root.position;
+      const placement = placeOffscreenArrow(
+        this.onScreen(player.x, player.y + pointer.targetHeight, player.z),
+        camera.aspect,
+        pointer.edgeMargin,
+        pointer.showMargin,
+      );
+      arrow.hidden = !placement.visible;
+      if (placement.visible) {
+        const style = arrow.style;
+        style.left = `${placement.x * 100}%`;
+        style.top = `${(1 - placement.y) * 100}%`;
+        style.height = `${pointer.size * pulse * 100}vh`;
+        // The placement counts angles counter-clockwise, the browser clockwise.
+        style.transform = `translate(-50%, -50%) rotate(${-placement.angle}deg)`;
+      }
+
+      const head = this.onScreen(player.x, player.y + pointer.tagHeight, player.z);
+      tag.hidden = !showTags || head.behind;
+      if (!tag.hidden) {
+        tag.style.left = `${head.x * 100}%`;
+        tag.style.top = `${(1 - head.y) * 100}%`;
+      }
+    }
+  }
+
+  /** Where a point in the world is in the picture. */
+  private onScreen(x: number, y: number, z: number): ViewportPoint {
+    this.point.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
+    const behind = this.point.z > 0;
+    this.point.applyMatrix4(this.camera.projectionMatrix);
+    return { x: this.point.x * 0.5 + 0.5, y: this.point.y * 0.5 + 0.5, behind };
   }
 
   private showBanner(title: string, line: string, color: string): void {

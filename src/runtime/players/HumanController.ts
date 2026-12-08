@@ -51,10 +51,10 @@ export class HumanController {
     this.controls = settings.values(controlSettings);
     this.feel = settings.values(playerSettings);
 
-    // The last one in the formation is the one a person steers from the start.
-    const first = match.playersOf(team).at(-1);
+    // The last free one in the formation is the one a person steers from the start.
+    const first = [...match.playersOf(team)].reverse().find((mate) => !match.isSteered(mate));
     if (!first) {
-      throw new Error('A team needs at least one player.');
+      throw new Error('The team has no player left to steer.');
     }
     this.current = first;
     match.setComputerPaused(first, true);
@@ -106,9 +106,19 @@ export class HumanController {
     }
   }
 
-  /** Starts steering another player. The computer takes back the one that was steered before. */
+  /** Gives the player back to the computer. Call when the person no longer plays. */
+  dispose(): void {
+    this.current.setMove({ x: 0, y: 0, z: 0 });
+    this.current.setSprint(false);
+    this.match.setComputerPaused(this.current, false);
+  }
+
+  /**
+   * Starts steering another player. The computer takes back the one that was steered before.
+   * A player that another person steers cannot be taken.
+   */
   switchTo(next: Player | undefined): void {
-    if (!next || next === this.current) {
+    if (!next || next === this.current || this.match.isSteered(next)) {
       return;
     }
 
@@ -139,11 +149,11 @@ export class HumanController {
     }
   }
 
-  /** The outfield teammate closest to the ball, other than the one being steered. */
+  /** The outfield teammate closest to the ball that nobody steers. */
   private closestToBall(): Player | undefined {
     const mates = this.match
       .playersOf(this.team)
-      .filter((mate) => mate !== this.current && mate.role !== PlayerRole.Goalkeeper);
+      .filter((mate) => !this.match.isSteered(mate) && mate.role !== PlayerRole.Goalkeeper);
     const index = pickClosest(
       this.match.ball.position,
       mates.map((mate) => mate.position),
@@ -176,7 +186,12 @@ export class HumanController {
     player.pass({ x: theirs.x - own.x, y: 0, z: theirs.z - own.z });
 
     // You become the one you pass to, so you can run to meet the ball.
-    if (hadBall && !player.hasBall && this.controls.switchOnPass >= 0.5) {
+    if (
+      hadBall &&
+      !player.hasBall &&
+      this.controls.switchOnPass >= 0.5 &&
+      !this.match.isSteered(target)
+    ) {
       this.passReceiver = target;
       this.passWaitLeft = PASS_WAIT_TIME;
       this.switchTo(target);

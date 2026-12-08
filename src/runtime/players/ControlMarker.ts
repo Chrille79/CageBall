@@ -28,6 +28,7 @@ export class ControlMarker {
   private readonly look;
   private readonly controller: HumanController;
   private popTimeLeft = 0;
+  private readonly unsubscribe: (() => void)[] = [];
 
   constructor(settings: SettingsStore, controller: HumanController, teamColor: Rgb) {
     this.look = settings.values(markerSettings);
@@ -45,16 +46,28 @@ export class ControlMarker {
     this.mesh.name = 'Control Ring';
 
     // The ring starts large and shrinks onto the new player, so a switch is easy to see.
-    controller.playerChanged.subscribe(() => {
-      this.popTimeLeft = this.look.popTime;
-    });
+    this.unsubscribe.push(
+      controller.playerChanged.subscribe(() => {
+        this.popTimeLeft = this.look.popTime;
+      }),
+    );
 
-    settings.changed.subscribe((change) => {
-      if (change.groupId === markerSettings.id && SHAPE_KEYS.has(change.key)) {
-        this.mesh.geometry.dispose();
-        this.mesh.geometry = this.buildRing();
-      }
-    });
+    this.unsubscribe.push(
+      settings.changed.subscribe((change) => {
+        if (change.groupId === markerSettings.id && SHAPE_KEYS.has(change.key)) {
+          this.mesh.geometry.dispose();
+          this.mesh.geometry = this.buildRing();
+        }
+      }),
+    );
+  }
+
+  /** Takes the ring away for good. Call when the person no longer plays. */
+  dispose(): void {
+    this.unsubscribe.forEach((stop) => stop());
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    (this.mesh.material as MeshBasicNodeMaterial).dispose();
   }
 
   /** Call once per drawn frame, after the players have moved. */

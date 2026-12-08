@@ -1,0 +1,220 @@
+import type { Rgb } from '../../content/palette';
+import { lobbyTexts } from '../../content/texts';
+import { TeamLobby } from '../../core/match/TeamLobby';
+import { Team } from '../../core/Team';
+import { GamepadButton } from '../input/ButtonInput';
+import { KEYBOARD, padDevice, padIndexOf, type InputDevice } from '../input/InputDevice';
+import type { Match } from '../match/Match';
+import './teamSelect.css';
+
+/** How far the stick has to be pushed sideways to count as a step. */
+const STICK_STEP = 0.6;
+
+const DPAD_LEFT = 14;
+const DPAD_RIGHT = 15;
+
+const KEYS = {
+  join: ['KeyJ', 'Space'],
+  leave: ['KeyK', 'Escape'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+} as const;
+
+const cssColor = (rgb: Rgb): string =>
+  `rgb(${rgb.map((part) => Math.round(Math.min(1, part) * 255)).join(' ')})`;
+
+/** One person who is going to play, and for which team. */
+export interface TeamPick {
+  readonly device: InputDevice;
+  readonly team: Team;
+}
+
+/**
+ * The screen where everyone picks a team before the match. Each person joins with their own
+ * gamepad or the keyboard and steps left or right to a team. Teams without people are
+ * steered by the computer. The choices stay until next time the screen is opened.
+ */
+export class TeamSelect {
+  readonly lobby: TeamLobby;
+
+  private readonly root: HTMLElement;
+  private readonly columns: Record<'home' | 'middle' | 'away', HTMLElement>;
+  private readonly status: HTMLElement;
+  /** What every gamepad held last frame, so that a held button or stick counts only once. */
+  private readonly padHeld = new Map<number, Set<string>>();
+  private isOpen = false;
+
+  constructor(overlay: HTMLElement, target: Window, match: Match, maxPeople: number) {
+    const outfield = Math.max(1, match.playersOf(Team.Home).length - 1);
+    this.lobby = new TeamLobby(maxPeople, outfield);
+
+    this.root = document.createElement('div');
+    this.root.className = 'team-select';
+    this.root.hidden = true;
+
+    const title = document.createElement('h1');
+    title.textContent = lobbyTexts.title;
+
+    const row = document.createElement('div');
+    row.className = 'team-select__row';
+    const column = (name: string, color: string): HTMLElement => {
+      const box = document.createElement('div');
+      box.className = 'team-select__column';
+      const heading = document.createElement('h2');
+      heading.textContent = name;
+      heading.style.color = color;
+      const list = document.createElement('div');
+      list.className = 'team-select__people';
+      box.append(heading, list);
+      row.append(box);
+      return list;
+    };
+    const home = match.teamOf(Team.Home);
+    const away = match.teamOf(Team.Away);
+    this.columns = {
+      home: column(home.name, cssColor(home.color)),
+      middle: column(lobbyTexts.undecided, '#dbe6f7'),
+      away: column(away.name, cssColor(away.color)),
+    };
+
+    this.status = document.createElement('p');
+    this.status.className = 'team-select__status';
+    const help = document.createElement('p');
+    help.className = 'team-select__help';
+    help.textContent = `${lobbyTexts.howToJoin}\n${lobbyTexts.howToPick}\n${lobbyTexts.howToStart}`;
+
+    this.root.append(title, row, this.status, help);
+    overlay.append(this.root);
+
+    this.lobby.changed.subscribe(() => this.draw());
+    this.draw();
+
+    target.addEventListener('keydown', (event) => {
+      if (!this.isOpen || event.repeat || event.ctrlKey || event.altKey || event.metaKey) {
+        return;
+      }
+
+      const pressed = (keys: readonly string[]): boolean => keys.includes(event.code);
+      if (pressed(KEYS.join)) {
+        this.lobby.join(KEYBOARD);
+      } else if (pressed(KEYS.leave)) {
+        this.lobby.leave(KEYBOARD);
+      } else if (pressed(KEYS.left)) {
+        this.lobby.move(KEYBOARD, -1);
+      } else if (pressed(KEYS.right)) {
+        this.lobby.move(KEYBOARD, 1);
+      } else {
+        return;
+      }
+      event.preventDefault();
+    });
+  }
+
+  get open(): boolean {
+    return this.isOpen;
+  }
+
+  show(): void {
+    this.isOpen = true;
+    this.root.hidden = false;
+    // Buttons that are held when the screen opens should not count as new presses.
+    this.readGamepads(false);
+  }
+
+  hide(): void {
+    this.isOpen = false;
+    this.root.hidden = true;
+  }
+
+  /** Everyone who has picked a team, in the order they joined. */
+  picks(): TeamPick[] {
+    return this.lobby.seats.flatMap((seat) =>
+      seat.team === undefined ? [] : [{ device: seat.device, team: seat.team }],
+    );
+  }
+
+  /** Call once per drawn frame. Gamepads have to be asked, they do not tell by themselves. */
+  update(): void {
+    if (this.isOpen) {
+      this.readGamepads(true);
+    }
+  }
+
+  private readGamepads(act: boolean): void {
+    for (const pad of navigator.getGamepads()) {
+      if (!pad?.connected) {
+        continue;
+      }
+
+      const before = this.padHeld.get(pad.index) ?? new Set<string>();
+      const now = new Set<string>();
+      const stick = pad.axes[0] ?? 0;
+      const down = (button: number): boolean => pad.buttons[button]?.pressed === true;
+      if (down(GamepadButton.A)) now.add('join');
+      if (down(GamepadButton.B)) now.add('leave');
+      if (stick < -STICK_STEP || down(DPAD_LEFT)) now.add('left');
+      if (stick > STICK_STEP || down(DPAD_RIGHT)) now.add('right');
+      this.padHeld.set(pad.index, now);
+      if (!act) {
+        continue;
+      }
+
+      const device = padDevice(pad.index);
+      const went = (what: string): boolean => now.has(what) && !before.has(what);
+      if (went('join')) this.lobby.join(device);
+      if (went('leave')) this.lobby.leave(device);
+      if (went('left')) this.lobby.move(device, -1);
+      if (went('right')) this.lobby.move(device, 1);
+    }
+
+    // A gamepad that was unplugged leaves the lobby.
+    for (const seat of this.lobby.seats) {
+      const index = padIndexOf(seat.device);
+      if (act && index !== undefined && !navigator.getGamepads()[index]?.connected) {
+        this.lobby.leave(seat.device);
+      }
+    }
+  }
+
+  private draw(): void {
+    const lists = this.columns;
+    lists.home.replaceChildren();
+    lists.middle.replaceChildren();
+    lists.away.replaceChildren();
+
+    this.lobby.seats.forEach((seat, index) => {
+      const padIndex = padIndexOf(seat.device);
+      const device =
+        padIndex === undefined
+          ? lobbyTexts.keyboard
+          : lobbyTexts.gamepad.replace('{number}', String(padIndex + 1));
+      const tag = document.createElement('div');
+      tag.className = 'team-select__person';
+      const number = document.createElement('b');
+      number.textContent = String(index + 1);
+      tag.append(number, ` ${device}`);
+      tag.title = lobbyTexts.person.replace('{number}', String(index + 1));
+
+      const list =
+        seat.team === undefined ? lists.middle : seat.team === Team.Home ? lists.home : lists.away;
+      list.append(tag);
+    });
+
+    for (const list of [lists.home, lists.away]) {
+      if (!list.hasChildNodes()) {
+        const empty = document.createElement('div');
+        empty.className = 'team-select__empty';
+        empty.textContent = lobbyTexts.empty;
+        list.append(empty);
+      }
+    }
+
+    this.status.textContent =
+      this.lobby.seats.length === 0
+        ? lobbyTexts.nobodyYet
+        : this.lobby.canStart
+          ? lobbyTexts.howToStart
+          : lobbyTexts.pickFirst;
+    this.status.classList.toggle('team-select__status--ready', this.lobby.canStart);
+  }
+}
