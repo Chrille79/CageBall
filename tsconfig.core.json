@@ -1,0 +1,12 @@
+{
+  // Core is pure game logic. No DOM lib and no ambient types, so browser APIs
+  // such as `window` or `document` do not compile here. Imports of other
+  // packages are caught by tests/architecture.test.ts.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": [],
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.core.tsbuildinfo"
+  },
+  "include": ["src/core"]
+}
