@@ -240,6 +240,15 @@ export const keeperSettings = defineSettings('keeper', 'Målvakt', {
     default: 10,
     step: 0.5,
   },
+  faceBall: {
+    label: 'Målvakten tittar på bollen',
+    description:
+      '1 = målvakten vänder sig alltid mot bollen och kliver i sidled längs målet. 0 = målvakten vänder sig dit den springer, precis som utespelarna.',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 1,
+  },
 });
 
 /** How the stick on the gamepad is read. */
@@ -422,5 +431,83 @@ export const playerAnimationSettings = defineSettings('playerAnimation', 'Figure
     min: 0,
     max: 1,
     default: 0.35,
+  },
+  standUpStartOffset: {
+    label: 'Resa sig: hoppa in i rörelsen',
+    description:
+      'Hur långt in i rörelsen där figuren reser sig från marken den börjar, i sekunder. Högre = kortare uppresning.',
+    min: 0,
+    max: 1.5,
+    default: 0.4,
+  },
+  standUpPlaySpeed: {
+    label: 'Resa sig: tempo',
+    description:
+      'Hur fort figuren reser sig efter en tackling. Uppresningen startas så att den är klar precis när spelaren får springa igen.',
+    min: 0.5,
+    max: 5,
+    default: 3,
+    step: 0.05,
+  },
+  standUpFadeTime: {
+    label: 'Resa sig: övergång',
+    description: 'Hur mjukt figuren går från att ligga till att börja resa sig, i sekunder.',
+    min: 0,
+    max: 0.5,
+    default: 0.1,
+  },
+  diveFadeTime: {
+    label: 'Målvaktens kast: övergång',
+    description: 'Hur snabbt målvakten går över till att kasta sig, i sekunder.',
+    min: 0,
+    max: 0.5,
+    default: 0.05,
+  },
+  diveStartOffset: {
+    label: 'Målvaktens kast: hoppa in i rörelsen',
+    description:
+      'Hur långt in i kastet rörelsen börjar, i sekunder. Hoppa över uppladdningen så att målvakten flyger iväg direkt.',
+    min: 0,
+    max: 1.5,
+    default: 0.55,
+  },
+  divePlaySpeed: {
+    label: 'Målvaktens kast: tempo',
+    description:
+      'Hur fort kastet spelas upp. Högre = målvakten hinner ner på marken under den korta tiden kastet pågår.',
+    min: 0.5,
+    max: 5,
+    default: 2.7,
+    step: 0.05,
+  },
+  diveRecoverTime: {
+    label: 'Målvaktens kast: resa sig',
+    description: 'Hur snabbt målvakten kommer upp på fötterna igen efter ett kast, i sekunder.',
+    min: 0,
+    max: 1,
+    default: 0.35,
+  },
+  catchFadeTime: {
+    label: 'Målvaktens fångst: övergång',
+    description:
+      'Hur snabbt målvakten går över till att fånga när den tar ett skott stående, i sekunder.',
+    min: 0,
+    max: 0.5,
+    default: 0.08,
+  },
+  catchPlaySpeed: {
+    label: 'Målvaktens fångst: tempo',
+    description: 'Hur fort fångströrelsen spelas upp. 1 = som den är inspelad.',
+    min: 0.5,
+    max: 3,
+    default: 1.3,
+    step: 0.05,
+  },
+  catchExitTime: {
+    label: 'Målvaktens fångst: övergång tillbaka',
+    description: 'Hur snabbt målvakten går tillbaka till att stå och springa efter fångsten, i sekunder.',
+    min: 0,
+    max: 1,
+    default: 0.2,
   },
 });

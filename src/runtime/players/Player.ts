@@ -33,6 +33,9 @@ const MAX_CARRY_SPEED = 40;
 
 const DEGREES_TO_RADIANS = Math.PI / 180;
 
+/** A side seen from the player's own body. */
+export type DiveSide = 'left' | 'right';
+
 /**
  * One player on the pitch. Moves the body, carries the ball and performs pass, shot and tackle.
  * It does not read input itself: a controller (human or computer) tells it what to do.
@@ -67,6 +70,7 @@ export class Player implements BallHolder {
   private moveInput: Vec3 = { x: 0, y: 0, z: 0 };
   private sprint = false;
   private tackleDirection: Vec3 = { x: 0, y: 0, z: 1 };
+  private lastDiveSide: DiveSide = 'left';
   private currentYaw = 0;
   /** The yaw at the last two physics steps. The drawn player turns smoothly between them. */
   private previousYaw = 0;
@@ -142,6 +146,11 @@ export class Player implements BallHolder {
     return this.logic.hasBall;
   }
 
+  /** Which way, seen from the goalkeeper, the latest dive went. */
+  get diveSide(): DiveSide {
+    return this.lastDiveSide;
+  }
+
   /** Sets where the player wants to run, as a direction along the ground. Length 0 to 1. */
   setMove(worldDirection: Vec3): void {
     const size = Math.hypot(worldDirection.x, worldDirection.z);
@@ -194,10 +203,12 @@ export class Player implements BallHolder {
 
   /**
    * Throws the player sideways to save a shot, the way the stick points or else straight ahead.
+   * The body turns so that the dive always goes out to one side of it, the way a goalkeeper dives.
    * A ball within reach during the dive is caught. Does nothing while holding the ball.
    */
   dive(): void {
-    if (!this.logic.tryStartDive()) {
+    // Decide the side before the dive starts, so that everyone who hears about it knows the side.
+    if (!this.logic.canDive) {
       return;
     }
 
@@ -205,10 +216,20 @@ export class Player implements BallHolder {
     if (move.x * move.x + move.z * move.z > 0.04) {
       const size = Math.hypot(move.x, move.z);
       this.tackleDirection = { x: move.x / size, y: 0, z: move.z / size };
-      this.currentYaw = yawOf(this.tackleDirection);
     } else {
       this.tackleDirection = forwardOf(this.currentYaw);
     }
+
+    // Facing 90 degrees to the right of the dive throws the body to its left, and the other way
+    // round. Pick the one that needs the smallest turn from where the player looks now.
+    const diveYaw = yawOf(this.tackleDirection);
+    const facingForLeft = diveYaw - 90;
+    const facingForRight = diveYaw + 90;
+    const turnForLeft = Math.abs(deltaAngle(this.currentYaw, facingForLeft));
+    const turnForRight = Math.abs(deltaAngle(this.currentYaw, facingForRight));
+    this.lastDiveSide = turnForLeft <= turnForRight ? 'left' : 'right';
+    this.currentYaw = this.lastDiveSide === 'left' ? facingForLeft : facingForRight;
+    this.logic.tryStartDive();
   }
 
   /** Called by an opponent's tackle. Knocks this player down and sends the ball flying. */
@@ -329,7 +350,11 @@ export class Player implements BallHolder {
 
         const wanted = { x: this.moveInput.x * speed, y: 0, z: this.moveInput.z * speed };
         flat = moveTowards(flat, wanted, feel.acceleration * deltaTime);
-        this.turnTowardsMove(deltaTime);
+        if (this.watchesBall()) {
+          this.turnTowardsBall(deltaTime);
+        } else {
+          this.turnTowardsMove(deltaTime);
+        }
         break;
       }
     }
@@ -365,6 +390,24 @@ export class Player implements BallHolder {
     }
 
     this.currentYaw = turnTowards(this.currentYaw, yawOf(move), this.feel.turnSpeed * deltaTime);
+  }
+
+  /** A goalkeeper without the ball keeps their eyes on it and steps sideways instead of turning. */
+  private watchesBall(): boolean {
+    return (
+      this.role === PlayerRole.Goalkeeper && !this.logic.hasBall && this.keeping.faceBall >= 0.5
+    );
+  }
+
+  private turnTowardsBall(deltaTime: number): void {
+    const own = this.body.translation();
+    const ball = this.ball.position;
+    const toBall = { x: ball.x - own.x, y: 0, z: ball.z - own.z };
+    if (toBall.x * toBall.x + toBall.z * toBall.z < 0.01) {
+      return;
+    }
+
+    this.currentYaw = turnTowards(this.currentYaw, yawOf(toBall), this.feel.turnSpeed * deltaTime);
   }
 
   private tryPickUpBall(): void {

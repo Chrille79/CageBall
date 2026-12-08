@@ -10,10 +10,20 @@ export const character = {
   animations: {
     idle: './characters/animations/idle.fbx',
     jog: './characters/animations/jog.fbx',
+    jogBackward: './characters/animations/jog-backward.fbx',
+    jogLeft: './characters/animations/jog-left.fbx',
+    jogRight: './characters/animations/jog-right.fbx',
     pass: './characters/animations/pass.fbx',
     shoot: './characters/animations/shoot.fbx',
     tackle: './characters/animations/tackle.fbx',
     stunned: './characters/animations/trip.fbx',
+    standUp: './characters/animations/stand-up.fbx',
+    keeperIdle: './characters/animations/keeper-idle.fbx',
+    keeperCatch: './characters/animations/keeper-catch.fbx',
+    /** The goalkeeper throws themselves to their own left. */
+    diveLeft: './characters/animations/dive-left.fbx',
+    /** The goalkeeper throws themselves to their own right. */
+    diveRight: './characters/animations/dive-right.fbx',
   },
 
   /** How tall the character stands on the pitch, in meters. */

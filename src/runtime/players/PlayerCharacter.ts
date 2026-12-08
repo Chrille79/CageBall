@@ -2,20 +2,51 @@ import { AnimationMixer, LoopOnce, LoopRepeat, type AnimationAction } from 'thre
 import type { AnimationName } from '../../content/characters';
 import type { Rgb } from '../../content/palette';
 import { playerSettings, playerAnimationSettings } from '../../content/settings/player';
+import { PlayerRole } from '../../core/ai/AiTypes';
 import { smoothDamp } from '../../core/camera/CameraFraming';
+import { forwardOf } from '../../core/players/PlayerMotion';
 import { PlayerState } from '../../core/players/PlayerState';
 import type { SettingsStore } from '../../core/settings/Settings';
 import type { CharacterAssets } from './CharacterAssets';
 import type { Player } from './Player';
 
-/** What the character is showing. Running and standing still are one pose that blends by speed. */
-type Pose = 'locomotion' | 'pass' | 'shoot' | 'tackle' | 'stunned';
+/** What the character is showing. Standing and running every way is one pose that blends by speed. */
+type Pose =
+  | 'locomotion'
+  | 'pass'
+  | 'shoot'
+  | 'tackle'
+  | 'dive'
+  | 'keeperCatch'
+  | 'stunned'
+  | 'standUp';
 
-const POSES: readonly Pose[] = ['locomotion', 'pass', 'shoot', 'tackle', 'stunned'];
+/** The poses that play one movement from start to end. */
+type MovePose = Exclude<Pose, 'locomotion'>;
+
+const POSES: readonly Pose[] = [
+  'locomotion',
+  'pass',
+  'shoot',
+  'tackle',
+  'dive',
+  'keeperCatch',
+  'stunned',
+  'standUp',
+];
+
+/** The running steps, one for each way the player can run compared to where it looks. */
+type Step = 'jog' | 'jogBackward' | 'jogLeft' | 'jogRight';
+
+const STEPS: readonly Step[] = ['jog', 'jogBackward', 'jogLeft', 'jogRight'];
+
+/** When a movement this far through its clip has played, it hands over to standing and running. */
+const CATCH_EXIT_POINT = 0.9;
 
 /**
  * Shows the character for one player and plays its animations from what the player does:
- * running, pass, shot, tackle and getting knocked down.
+ * running every way, pass, shot, tackle, the goalkeeper's dive and catch,
+ * and getting knocked down and up again.
  * It only shows things. It never changes how the player moves or plays.
  */
 export class PlayerCharacter {
@@ -23,24 +54,34 @@ export class PlayerCharacter {
   private readonly timing;
   private readonly feel;
   private readonly mixer: AnimationMixer;
-  private readonly actions: Record<AnimationName, AnimationAction>;
-  private readonly weights: Record<Pose, number> = {
-    locomotion: 1,
-    pass: 0,
-    shoot: 0,
-    tackle: 0,
-    stunned: 0,
+  private readonly idle: AnimationAction;
+  private readonly steps: Record<Step, AnimationAction>;
+  private readonly moves: Record<MovePose, AnimationAction>;
+  private readonly dives: { left: AnimationAction; right: AnimationAction };
+  private readonly weights = Object.fromEntries(POSES.map((pose) => [pose, 0])) as Record<
+    Pose,
+    number
+  >;
+
+  /** How much of each running step shows, from where the player runs compared to where it looks. */
+  private readonly stepWeights: Record<Step, number> = {
+    jog: 1,
+    jogBackward: 0,
+    jogLeft: 0,
+    jogRight: 0,
   };
 
   private pose: Pose = 'locomotion';
   private fadeTime = 0;
   private speed = 0;
   private speedChange = 0;
+  private timeOnGround = 0;
 
   constructor(assets: CharacterAssets, player: Player, settings: SettingsStore, teamColor: Rgb) {
     this.player = player;
     this.timing = settings.values(playerAnimationSettings);
     this.feel = settings.values(playerSettings);
+    this.weights.locomotion = 1;
 
     const model = assets.create(teamColor);
     player.root.add(model);
@@ -55,13 +96,24 @@ export class PlayerCharacter {
       created.play();
       return created;
     };
-    this.actions = {
-      idle: action('idle', true),
+
+    const isKeeper = player.role === PlayerRole.Goalkeeper;
+    this.idle = action(isKeeper ? 'keeperIdle' : 'idle', true);
+    this.steps = {
       jog: action('jog', true),
+      jogBackward: action('jogBackward', true),
+      jogLeft: action('jogLeft', true),
+      jogRight: action('jogRight', true),
+    };
+    this.dives = { left: action('diveLeft', false), right: action('diveRight', false) };
+    this.moves = {
       pass: action('pass', false),
       shoot: action('shoot', false),
       tackle: action('tackle', false),
+      dive: this.dives.left,
+      keeperCatch: action('keeperCatch', false),
       stunned: action('stunned', false),
+      standUp: action('standUp', false),
     };
 
     const logic = player.logic;
@@ -74,21 +126,30 @@ export class PlayerCharacter {
     logic.tackleStarted.subscribe(() =>
       this.show('tackle', this.timing.tackleFadeTime, this.timing.tackleStartOffset),
     );
-    // There is no clip of its own for the goalkeeper's dive yet, so the tackle stands in.
-    logic.diveStarted.subscribe(() =>
-      this.show('tackle', this.timing.tackleFadeTime, this.timing.tackleStartOffset),
-    );
-    logic.diveEnded.subscribe(() => {
-      if (logic.state === PlayerState.Ready) {
-        this.show('locomotion', this.timing.tackleRecoverTime, 0);
-      }
-    });
-    logic.tackled.subscribe(() => this.show('stunned', this.timing.stunFadeTime, 0));
     logic.tackleEnded.subscribe(() => {
       // A tackle can also end by being knocked down. Then the fall is already playing.
       if (logic.state === PlayerState.Ready) {
         this.show('locomotion', this.timing.tackleRecoverTime, 0);
       }
+    });
+    logic.diveStarted.subscribe(() => {
+      this.useDive(player.diveSide === 'left' ? this.dives.left : this.dives.right);
+      this.show('dive', this.timing.diveFadeTime, this.timing.diveStartOffset);
+    });
+    logic.diveEnded.subscribe(() => {
+      if (logic.state === PlayerState.Ready) {
+        this.show('locomotion', this.timing.diveRecoverTime, 0);
+      }
+    });
+    logic.saved.subscribe(() => {
+      // A ball caught in the middle of a dive is shown by the dive itself.
+      if (logic.state === PlayerState.Ready) {
+        this.show('keeperCatch', this.timing.catchFadeTime, 0);
+      }
+    });
+    logic.tackled.subscribe(() => {
+      this.timeOnGround = 0;
+      this.show('stunned', this.timing.stunFadeTime, 0);
     });
     logic.recovered.subscribe(() => this.show('locomotion', this.timing.stunRecoverTime, 0));
   }
@@ -107,22 +168,33 @@ export class PlayerCharacter {
     this.speed = smoothed.value;
     this.speedChange = smoothed.velocity;
 
-    this.actions.pass.timeScale = timing.passPlaySpeed;
-    this.actions.shoot.timeScale = timing.shootPlaySpeed;
-    this.actions.tackle.timeScale = timing.tacklePlaySpeed;
-    this.actions.stunned.timeScale = timing.stunPlaySpeed;
+    this.moves.pass.timeScale = timing.passPlaySpeed;
+    this.moves.shoot.timeScale = timing.shootPlaySpeed;
+    this.moves.tackle.timeScale = timing.tacklePlaySpeed;
+    this.moves.dive.timeScale = timing.divePlaySpeed;
+    this.moves.keeperCatch.timeScale = timing.catchPlaySpeed;
+    this.moves.stunned.timeScale = timing.stunPlaySpeed;
+    this.moves.standUp.timeScale = timing.standUpPlaySpeed;
 
-    // Faster steps the closer to full sprint the player runs.
-    const walk = this.feel.walkSpeed;
-    const sprint = Math.max(walk + 0.01, this.feel.sprintSpeed);
-    const sprinting = Math.min(1, Math.max(0, (this.speed - walk) / (sprint - walk)));
-    this.actions.jog.timeScale = 1 + (timing.sprintStepSpeed - 1) * sprinting;
+    this.updateSteps(deltaTime);
 
     // Pass and shot go back to running by themselves, a bit before the movement is over.
     if (this.pose === 'pass' || this.pose === 'shoot') {
-      const kick = this.actions[this.pose];
-      if (kick.time >= kick.getClip().duration * timing.kickExitPoint) {
+      if (this.hasPlayed(this.moves[this.pose], timing.kickExitPoint)) {
         this.show('locomotion', timing.kickExitTime, 0);
+      }
+    } else if (this.pose === 'keeperCatch') {
+      if (this.hasPlayed(this.moves.keeperCatch, CATCH_EXIT_POINT)) {
+        this.show('locomotion', timing.catchExitTime, 0);
+      }
+    } else if (this.pose === 'stunned') {
+      this.timeOnGround += deltaTime;
+      // Start getting up so that the player is on their feet just as they may run again.
+      const standUp = this.moves.standUp;
+      const offset = Math.min(timing.standUpStartOffset, standUp.getClip().duration);
+      const standUpTime = (standUp.getClip().duration - offset) / timing.standUpPlaySpeed;
+      if (this.timeOnGround >= this.feel.stunDuration - standUpTime) {
+        this.show('standUp', timing.standUpFadeTime, offset);
       }
     }
 
@@ -130,11 +202,67 @@ export class PlayerCharacter {
     this.mixer.update(deltaTime);
   }
 
+  private hasPlayed(action: AnimationAction, part: number): boolean {
+    return action.time >= action.getClip().duration * part;
+  }
+
+  /**
+   * Shares out the running steps from which way the player runs compared to where it looks.
+   * All steps keep the same rhythm, so that the feet stay in time when they blend.
+   */
+  private updateSteps(deltaTime: number): void {
+    const timing = this.timing;
+
+    // Faster steps the closer to full sprint the player runs.
+    const walk = this.feel.walkSpeed;
+    const sprint = Math.max(walk + 0.01, this.feel.sprintSpeed);
+    const sprinting = Math.min(1, Math.max(0, (this.speed - walk) / (sprint - walk)));
+    const rhythm = 1 + (timing.sprintStepSpeed - 1) * sprinting;
+    const stepLength = this.steps.jog.getClip().duration;
+    for (const step of STEPS) {
+      this.steps[step].timeScale = (rhythm * this.steps[step].getClip().duration) / stepLength;
+    }
+
+    const velocity = this.player.velocity;
+    const size = Math.hypot(velocity.x, velocity.z);
+    if (size < 0.2) {
+      // Standing still: keep the last way of running, it fades out with the speed anyway.
+      return;
+    }
+
+    const forward = forwardOf(this.player.yaw);
+    const left = forwardOf(this.player.yaw + 90);
+    const ahead = (velocity.x * forward.x + velocity.z * forward.z) / size;
+    const aside = (velocity.x * left.x + velocity.z * left.z) / size;
+    const total = Math.abs(ahead) + Math.abs(aside);
+    const wanted: Record<Step, number> = {
+      jog: Math.max(0, ahead) / total,
+      jogBackward: Math.max(0, -ahead) / total,
+      jogLeft: Math.max(0, aside) / total,
+      jogRight: Math.max(0, -aside) / total,
+    };
+
+    const follow =
+      timing.speedSmoothTime > 0 ? 1 - Math.exp(-deltaTime / timing.speedSmoothTime) : 1;
+    for (const step of STEPS) {
+      this.stepWeights[step] += (wanted[step] - this.stepWeights[step]) * follow;
+    }
+  }
+
+  /** Lets the dive show the clip for the side the goalkeeper throws themselves to. */
+  private useDive(dive: AnimationAction): void {
+    const previous = this.moves.dive;
+    if (previous !== dive) {
+      previous.setEffectiveWeight(0);
+      this.moves.dive = dive;
+    }
+  }
+
   private show(pose: Pose, fadeTime: number, startOffset: number): void {
     this.pose = pose;
     this.fadeTime = fadeTime;
     if (pose !== 'locomotion') {
-      const action = this.actions[pose];
+      const action = this.moves[pose];
       action.reset();
       action.time = Math.min(startOffset, action.getClip().duration);
     }
@@ -153,13 +281,25 @@ export class PlayerCharacter {
     }
 
     const scale = total > 0 ? 1 / total : 1;
-    const jog = Math.min(1, this.speed / this.timing.jogBlendSpeed);
+    const running = Math.min(1, this.speed / this.timing.jogBlendSpeed);
     const locomotion = this.weights.locomotion * scale;
-    this.actions.idle.setEffectiveWeight(locomotion * (1 - jog));
-    this.actions.jog.setEffectiveWeight(locomotion * jog);
-    this.actions.pass.setEffectiveWeight(this.weights.pass * scale);
-    this.actions.shoot.setEffectiveWeight(this.weights.shoot * scale);
-    this.actions.tackle.setEffectiveWeight(this.weights.tackle * scale);
-    this.actions.stunned.setEffectiveWeight(this.weights.stunned * scale);
+    this.idle.setEffectiveWeight(locomotion * (1 - running));
+
+    let stepTotal = 0;
+    for (const step of STEPS) {
+      stepTotal += this.stepWeights[step];
+    }
+    const stepScale = stepTotal > 0 ? 1 / stepTotal : 0;
+    for (const step of STEPS) {
+      this.steps[step].setEffectiveWeight(
+        locomotion * running * this.stepWeights[step] * stepScale,
+      );
+    }
+
+    for (const pose of POSES) {
+      if (pose !== 'locomotion') {
+        this.moves[pose].setEffectiveWeight(this.weights[pose] * scale);
+      }
+    }
   }
 }
