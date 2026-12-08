@@ -8,12 +8,15 @@ import {
   pictureSettings,
   pitchLookSettings,
 } from './look';
+import { aiSettings, markerSettings, matchSettings, pointerSettings } from './match';
 import { controlSettings, playerAnimationSettings, playerSettings } from './player';
 
 /** Every settings group in the game, in the order the settings panel shows them. */
 export const allSettings: readonly SettingsGroupDef[] = [
+  matchSettings,
   playerSettings,
   controlSettings,
+  aiSettings,
   ballSettings,
   ...cameraViews,
   cameraSwingSettings,
@@ -23,4 +26,6 @@ export const allSettings: readonly SettingsGroupDef[] = [
   arenaLookSettings,
   pictureSettings,
   playerAnimationSettings,
+  markerSettings,
+  pointerSettings,
 ];

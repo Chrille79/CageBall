@@ -84,6 +84,15 @@ export const playerSettings = defineSettings('player', 'Spelare', {
     default: 5,
     step: 1,
   },
+  passAimAngle: {
+    label: 'Passningshjälp',
+    description:
+      'Om en lagkamrat finns inom så här många grader från hållet du pekar åt, går passningen rakt till den. 0 = ingen hjälp, passningen går alltid rakt fram.',
+    min: 0,
+    max: 90,
+    default: 40,
+    step: 1,
+  },
   shotSpeed: {
     label: 'Skottkraft',
     description:
@@ -158,6 +167,15 @@ export const controlSettings = defineSettings('controls', 'Styrning', {
     min: 0,
     max: 0.6,
     default: 0.2,
+  },
+  followTheBall: {
+    label: 'Följ bollen',
+    description:
+      '1 = du tar automatiskt över den lagkamrat som får bollen. 0 = du byter bara spelare själv, med LB eller Q.',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 1,
   },
   triggerPoint: {
     label: 'Tryck för sprint',

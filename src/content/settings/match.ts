@@ -1,0 +1,216 @@
+import { defineSettings } from '../../core/settings/Settings';
+
+/** The rules of a match that are worth tuning. */
+export const matchSettings = defineSettings('match', 'Match', {
+  kickoffDelay: {
+    label: 'Paus efter mål',
+    description:
+      'Hur länge spelet fortsätter efter ett mål innan alla ställs upp för avspark igen, i sekunder. Tid för jubel och effekter.',
+    min: 0,
+    max: 10,
+    default: 2,
+    step: 0.1,
+  },
+});
+
+/** How the computer-steered players think. Starting values come from the Unity prototype. */
+export const aiSettings = defineSettings('ai', 'Datorspelare', {
+  reactionTime: {
+    label: 'Reaktionstid',
+    description:
+      'Hur ofta datorn bestämmer sig på nytt, i sekunder. Högre = långsammare reaktioner och lättare motstånd.',
+    min: 0.02,
+    max: 1,
+    default: 0.15,
+  },
+  shootDistance: {
+    label: 'Skjuter inom',
+    description: 'Datorn skjuter när den är närmare målet än så här, i meter.',
+    min: 2,
+    max: 40,
+    default: 11,
+    step: 0.5,
+  },
+  shotSpread: {
+    label: 'Spridning på skotten',
+    description:
+      'Hur mycket skotten sprids över målets bredd. 0 = alltid mitt i mål, 1 = hela vägen ut till stolparna.',
+    min: 0,
+    max: 1,
+    default: 0.8,
+  },
+  pressureDistance: {
+    label: 'Passar när någon är nära',
+    description:
+      'Datorn letar efter en passning när en motståndare är närmare än så här, i meter. Högre = passar oftare.',
+    min: 0.5,
+    max: 15,
+    default: 4.5,
+    step: 0.1,
+  },
+  passMinDistance: {
+    label: 'Kortaste passning',
+    description: 'Datorn passar aldrig till en lagkamrat som står närmare än så här, i meter.',
+    min: 0,
+    max: 15,
+    default: 3,
+    step: 0.1,
+  },
+  tackleRange: {
+    label: 'Tacklar inom',
+    description: 'Datorn tacklar när motståndaren med bollen är närmare än så här, i meter.',
+    min: 0.5,
+    max: 6,
+    default: 2.2,
+    step: 0.1,
+  },
+  ballLeadTime: {
+    label: 'Siktar framför bollen',
+    description:
+      'Hur långt fram i tiden datorn siktar när den jagar en rullande boll, i sekunder. Högre = springer mer dit bollen är på väg.',
+    min: 0,
+    max: 1,
+    default: 0.3,
+  },
+  formationBallPull: {
+    label: 'Laget följer bollen',
+    description:
+      'Hur mycket hela laget flyttar sig efter bollen. 0 = står kvar på sina platser, 1 = följer bollen över hela planen.',
+    min: 0,
+    max: 1,
+    default: 0.45,
+  },
+  attackPush: {
+    label: 'Flyttar fram i anfall',
+    description: 'Hur långt laget flyttar fram när det har bollen, i meter.',
+    min: 0,
+    max: 15,
+    default: 4,
+    step: 0.1,
+  },
+  keeperDistance: {
+    label: 'Målvaktens plats',
+    description: 'Hur långt framför mållinjen målvakten står, i meter.',
+    min: 0.5,
+    max: 8,
+    default: 1.8,
+    step: 0.1,
+  },
+  keeperRushDistance: {
+    label: 'Målvakten springer ut',
+    description:
+      'Målvakten springer ut och tar en lös boll som är närmare målet än så här, i meter.',
+    min: 0,
+    max: 20,
+    default: 6,
+    step: 0.1,
+  },
+});
+
+/** The glowing ring on the grass around the player a person steers. */
+export const markerSettings = defineSettings('marker', 'Ringen runt din spelare', {
+  radius: {
+    label: 'Storlek',
+    description: 'Hur stor ringen är, mätt från mitten ut till ytterkanten, i meter.',
+    min: 0.3,
+    max: 3,
+    default: 0.8,
+  },
+  thickness: {
+    label: 'Tjocklek',
+    description:
+      'Hur tjock ringens linje är, i meter. Samma värde som storleken ger en fylld cirkel.',
+    min: 0.01,
+    max: 1,
+    default: 0.1,
+  },
+  gaps: {
+    label: 'Öppningar',
+    description:
+      'Hur många öppningar ringen har. 0 = hel ring. Med öppningar syns det att ringen snurrar.',
+    min: 0,
+    max: 8,
+    default: 0,
+    step: 1,
+  },
+  gapSize: {
+    label: 'Öppningarnas storlek',
+    description:
+      'Hur stor del av ringen som är öppningar, när den har några. 0,5 = hälften linje, hälften tomt.',
+    min: 0.05,
+    max: 0.9,
+    default: 0.25,
+  },
+  height: {
+    label: 'Höjd över gräset',
+    description:
+      'Hur högt över gräset ringen ligger, i meter. Lite över noll så att den inte flimrar mot gräset.',
+    min: 0,
+    max: 0.5,
+    default: 0.03,
+  },
+  spinSpeed: {
+    label: 'Snurr',
+    description: 'Hur fort ringen snurrar, i grader per sekund.',
+    min: 0,
+    max: 720,
+    default: 90,
+    step: 5,
+  },
+  glow: {
+    label: 'Lyskraft',
+    description: 'Hur starkt ringen lyser. Över 1 börjar den glöda.',
+    min: 0.2,
+    max: 4,
+    default: 1.5,
+    step: 0.05,
+  },
+});
+
+/** The arrow at the edge of the screen that points at your player when it is outside the picture. */
+export const pointerSettings = defineSettings('pointer', 'Pilen mot din spelare', {
+  size: {
+    label: 'Storlek',
+    description: 'Hur stor pilen är, som del av skärmens höjd.',
+    min: 0.01,
+    max: 0.2,
+    default: 0.07,
+  },
+  edgeMargin: {
+    label: 'Avstånd från kanten',
+    description: 'Hur långt in från skärmens kant pilen sitter, som del av skärmens höjd.',
+    min: 0,
+    max: 0.3,
+    default: 0.07,
+  },
+  showMargin: {
+    label: 'Visas tidigt',
+    description:
+      'Hur nära kanten spelaren måste vara innan pilen visas. 0 = precis när spelaren lämnar bilden. Högre = pilen kommer redan lite innan.',
+    min: -0.2,
+    max: 0.2,
+    default: 0.02,
+  },
+  targetHeight: {
+    label: 'Pekar mot höjd',
+    description: 'Vilken höjd på spelaren pilen pekar mot, i meter över gräset.',
+    min: 0,
+    max: 3,
+    default: 1,
+  },
+  pulseSpeed: {
+    label: 'Pulsens fart',
+    description: 'Hur fort pilen pulserar. 0 = ingen puls.',
+    min: 0,
+    max: 10,
+    default: 4,
+    step: 0.1,
+  },
+  pulseAmount: {
+    label: 'Pulsens styrka',
+    description: 'Hur mycket pilen växer och krymper när den pulserar.',
+    min: 0,
+    max: 0.5,
+    default: 0.15,
+  },
+});

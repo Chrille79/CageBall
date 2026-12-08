@@ -1,0 +1,41 @@
+import { PlayerRole } from '../core/ai/AiTypes';
+import type { FormationSlot } from '../core/match/Formation';
+import type { Rgb } from './palette';
+
+/** A team is only data: add a new one here and it can play. */
+export interface TeamDef {
+  /** The name shown on the scoreboard. */
+  readonly name: string;
+  /** The color of the shirts and of the ring around the steered player. */
+  readonly color: Rgb;
+  /** How the team lines up. */
+  readonly formation: readonly FormationSlot[];
+}
+
+/**
+ * The standard lineup: one row per player. Add or remove rows to play with more or fewer players.
+ * The last one in the list is the one a person steers from the start.
+ */
+const standardFormation: readonly FormationSlot[] = [
+  { role: PlayerRole.Goalkeeper, forward: 0.04, side: 0 },
+  { role: PlayerRole.Defender, forward: 0.22, side: 0 },
+  { role: PlayerRole.Midfielder, forward: 0.36, side: -0.5 },
+  { role: PlayerRole.Forward, forward: 0.42, side: 0.45 },
+];
+
+export const teams = {
+  ember: { name: 'GLÖD', color: [1, 0.5, 0.1], formation: standardFormation },
+  tide: { name: 'VÅG', color: [0.1, 0.85, 0.8], formation: standardFormation },
+} as const satisfies Record<string, TeamDef>;
+
+/** Which teams meet. The home team defends the goal at negative X and attacks towards positive X. */
+export const fixture: { readonly home: TeamDef; readonly away: TeamDef } = {
+  home: teams.ember,
+  away: teams.tide,
+};
+
+/** The text shown in the middle of the screen after a goal. */
+export const goalText = 'MÅL!';
+
+/** Starting value for the computer's randomness. The same number gives the same choices every time. */
+export const aiSeed = 12345;
