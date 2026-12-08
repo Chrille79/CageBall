@@ -29,12 +29,13 @@ const BAR_STEPS = 64;
 /**
  * A glowing ring on the grass around the player a person is steering, so you always see who you are.
  * Just outside it, an arc shows how much sprint is left. It is hidden while the bar is full.
+ * While the shot button is held, the same arc shows how hard the shot will be instead.
  */
 export class ControlMarker {
   /** Add this to the scene. */
   readonly mesh: Mesh;
 
-  /** The sprint bar. Add this to the scene too. */
+  /** The sprint bar, which also shows the shot charging. Add this to the scene too. */
   readonly sprintBar: Mesh;
 
   private readonly barColor = uniform(glowColor(palette.sprintBar));
@@ -121,14 +122,25 @@ export class ControlMarker {
   }
 
   private updateSprintBar(): void {
-    const stamina = this.controller.player.stamina;
-    // At least one piece, so an empty bar still shows a red stub instead of vanishing.
-    const pieces = Math.max(1, Math.ceil(stamina.level * BAR_STEPS));
-    this.sprintBar.visible = pieces < BAR_STEPS && this.popTimeLeft <= 0;
-    if (!this.sprintBar.visible) {
+    const charge = this.controller.shotCharge;
+    if (charge.charging) {
+      this.showBar(charge.level, charge.level >= 1 ? palette.shotChargeFull : palette.shotCharge);
       return;
     }
 
+    const stamina = this.controller.player.stamina;
+    // A full bar is hidden, and so is the bar while the ring pops onto a new player.
+    this.sprintBar.visible = stamina.level <= 1 - 1 / BAR_STEPS && this.popTimeLeft <= 0;
+    if (this.sprintBar.visible) {
+      this.showBar(stamina.level, stamina.exhausted ? palette.sprintBarEmpty : palette.sprintBar);
+    }
+  }
+
+  /** Shows the bar filled to `level`, from 0 to 1, in the given color. */
+  private showBar(level: number, barColor: Rgb): void {
+    // At least one piece, so an empty bar still shows a stub instead of vanishing.
+    const pieces = Math.max(1, Math.ceil(level * BAR_STEPS));
+    this.sprintBar.visible = true;
     const position = this.controller.player.root.position;
     this.sprintBar.position.set(position.x, this.look.height, position.z);
     // Turn the bar so that what is left of it sits on the camera's side of the player.
@@ -138,9 +150,7 @@ export class ControlMarker {
       this.cameraPosition.z - position.z,
     );
     this.sprintBar.geometry.setDrawRange(0, pieces * 6);
-    this.barColor.value.copy(
-      glowColor(stamina.exhausted ? palette.sprintBarEmpty : palette.sprintBar),
-    );
+    this.barColor.value.copy(glowColor(barColor));
   }
 
   /**

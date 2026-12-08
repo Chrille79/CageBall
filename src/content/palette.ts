@@ -44,6 +44,8 @@ export const palette = {
 
   sprintBar: [1.2, 1.1, 0.6],
   sprintBarEmpty: [1.6, 0.15, 0.1],
+  shotCharge: [1.8, 0.55, 0.05],
+  shotChargeFull: [2.2, 1.8, 1.2],
 } as const satisfies Record<string, Rgb>;
 
 /** The net of the goals: a fine hexagon mesh drawn with the same technique as the energy field. */

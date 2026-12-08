@@ -128,13 +128,30 @@ export const playerSettings = defineSettings('player', 'Spelare', {
     step: 1,
   },
   shotSpeed: {
-    label: 'Skottkraft',
+    label: 'Skottkraft, snabbt tryck',
     description:
-      'Hur hårt ett skott är, i meter per sekund. Bollen har också en egen högsta fart i bollens inställningar.',
+      'Hur hårt ett skott är när du bara trycker snabbt på skottknappen, i meter per sekund.',
     min: 10,
     max: 60,
     default: 32,
     step: 0.5,
+  },
+  fullShotSpeed: {
+    label: 'Skottkraft, fulladdat',
+    description:
+      'Hur hårt ett skott är när du har hållit in skottknappen tills mätaren är full, i meter per sekund. Bollen har också en egen högsta fart i bollens inställningar, och den går aldrig fortare än så.',
+    min: 10,
+    max: 80,
+    default: 45,
+    step: 0.5,
+  },
+  shotChargeTime: {
+    label: 'Tid att ladda skottet',
+    description:
+      'Hur länge du ska hålla in skottknappen för att skottet ska bli fulladdat, i sekunder. Släpp när du vill skjuta.',
+    min: 0.1,
+    max: 3,
+    default: 0.8,
   },
   shotLift: {
     label: 'Skottets höjd',

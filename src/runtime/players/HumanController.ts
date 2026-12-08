@@ -3,6 +3,7 @@ import { controlSettings, playerSettings } from '../../content/settings/player';
 import { PlayerRole } from '../../core/ai/AiTypes';
 import type { Vec3 } from '../../core/math/Vec3';
 import { forwardOf, stickToWorld } from '../../core/players/PlayerMotion';
+import { ShotCharge } from '../../core/players/ShotCharge';
 import { pickClosest, pickInDirection } from '../../core/players/TargetPicking';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { Signal } from '../../core/Signal';
@@ -24,6 +25,9 @@ export class HumanController {
   readonly playerChanged = new Signal<Player>();
 
   readonly team: Team;
+
+  /** The shot being charged while the shot button is held. */
+  readonly shotCharge: ShotCharge;
 
   private readonly input: PlayerInput;
   private readonly camera: Camera;
@@ -50,6 +54,7 @@ export class HumanController {
     this.team = team;
     this.controls = settings.values(controlSettings);
     this.feel = settings.values(playerSettings);
+    this.shotCharge = new ShotCharge(this.feel.shotChargeTime);
 
     // The last free one in the formation is the one a person steers from the start.
     const first = [...match.playersOf(team)].reverse().find((mate) => !match.isSteered(mate));
@@ -71,6 +76,7 @@ export class HumanController {
     if (!this.match.inPlay) {
       this.current.setMove({ x: 0, y: 0, z: 0 });
       this.current.setSprint(false);
+      this.shotCharge.cancel();
       return;
     }
 
@@ -98,8 +104,15 @@ export class HumanController {
     if (commands.pass && !passSwitches) {
       this.pass(direction);
     }
-    if (commands.shoot) {
-      player.shoot();
+    this.shotCharge.chargeTime = this.feel.shotChargeTime;
+    const power = this.shotCharge.update(
+      deltaTime,
+      commands.shoot,
+      commands.shootHeld,
+      player.hasBall && player.canAct,
+    );
+    if (power !== undefined) {
+      player.shoot(undefined, power);
     }
     if (commands.tackle) {
       // The goalkeeper throws themselves instead of tackling.
@@ -132,6 +145,7 @@ export class HumanController {
     this.match.setComputerPaused(this.current, false);
 
     this.current = next;
+    this.shotCharge.cancel();
     this.match.setComputerPaused(next, true);
     this.playerChanged.emit(next);
   }

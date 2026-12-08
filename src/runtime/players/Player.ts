@@ -175,12 +175,15 @@ export class Player implements BallHolder {
 
   /**
    * Shoots the ball. With a direction the player turns that way at once,
-   * without one the shot goes straight ahead. Does nothing without the ball.
+   * without one the shot goes straight ahead. `power` goes from 0 (a quick tap)
+   * to 1 (fully charged). Does nothing without the ball.
    */
-  shoot(direction?: Vec3): void {
+  shoot(direction?: Vec3, power = 0): void {
     this.face(direction);
     if (this.logic.tryShoot()) {
-      this.ball.kick(kickVelocity(this.currentYaw, this.feel.shotSpeed, this.feel.shotLift));
+      const charged = Math.min(1, Math.max(0, power));
+      const speed = this.feel.shotSpeed + (this.feel.fullShotSpeed - this.feel.shotSpeed) * charged;
+      this.ball.kick(kickVelocity(this.currentYaw, speed, this.feel.shotLift));
     }
   }
 

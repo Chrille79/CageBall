@@ -15,6 +15,8 @@ export interface PlayerCommands {
   /** True only on the frame the button went down. */
   readonly pass: boolean;
   readonly shoot: boolean;
+  /** True for as long as the shot button is held. A held shot gets harder. */
+  readonly shootHeld: boolean;
   readonly tackle: boolean;
   /** Switch to the teammate closest to the ball. */
   readonly switchPlayer: boolean;
@@ -97,6 +99,7 @@ export class PlayerInput {
     let sprint = held(KEYS.sprint);
     let pass = pressed(KEYS.pass);
     let shoot = pressed(KEYS.shoot);
+    let shootHeld = held(KEYS.shoot);
     let tackle = pressed(KEYS.tackle);
     let switchPlayer = pressed(KEYS.switchPlayer);
     this.pressedKeys.clear();
@@ -113,13 +116,14 @@ export class PlayerInput {
       sprint ||= (pad.buttons[GamepadButton.RightTrigger]?.value ?? 0) >= this.controls.triggerPoint;
       pass ||= this.wentDown(pad, GamepadButton.A);
       shoot ||= this.wentDown(pad, GamepadButton.B);
+      shootHeld ||= pad.buttons[GamepadButton.B]?.pressed === true;
       tackle ||= this.wentDown(pad, GamepadButton.X);
       switchPlayer ||= this.wentDown(pad, GamepadButton.LeftBumper);
     } else {
       this.heldButtons.clear();
     }
 
-    return { moveX, moveY, sprint, pass, shoot, tackle, switchPlayer };
+    return { moveX, moveY, sprint, pass, shoot, shootHeld, tackle, switchPlayer };
   }
 
   private wentDown(pad: Gamepad, button: GamepadButton): boolean {
