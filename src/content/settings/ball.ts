@@ -112,7 +112,7 @@ export const ballLookSettings = defineSettings('ballLook', 'Bollen – utseende'
       'Hur starkt linjerna mellan hexagonerna lyser, i samma färg som energifältet. 0 = vanliga mörka linjer.',
     min: 0,
     max: 4,
-    default: 0.6,
+    default: 0,
     step: 0.05,
   },
 });
