@@ -16,6 +16,8 @@ export const AiAction = {
   Pass: 'pass',
   Shoot: 'shoot',
   Tackle: 'tackle',
+  /** A goalkeeper throws themselves sideways. */
+  Dive: 'dive',
 } as const;
 
 export type AiAction = (typeof AiAction)[keyof typeof AiAction];
@@ -56,7 +58,7 @@ export interface AiDecision {
   readonly move: Vec3;
   readonly sprint: boolean;
   readonly action: AiAction;
-  /** Direction along the ground for a pass, shot or tackle. */
+  /** Direction along the ground for a pass, shot, tackle or dive. */
   readonly aim: Vec3;
 }
 
@@ -90,4 +92,14 @@ export interface AiTuning {
   readonly keeperDistance: number;
   /** The goalkeeper runs out for a loose ball closer to the goal than this. */
   readonly keeperRushDistance: number;
+  /** A loose ball that comes at the goal faster than this, in meters per second, is a shot. */
+  readonly keeperShotSpeed: number;
+  /** The goalkeeper dives when the shot is this many seconds away or closer. */
+  readonly keeperDiveTime: number;
+  /** How far to the side a dive can stop a ball, in meters. */
+  readonly keeperDiveReach: number;
+  /** How far to the side the goalkeeper can stop a ball without diving, in meters. */
+  readonly keeperStandReach: number;
+  /** How often the goalkeeper fails to dive for a shot, 0 (never) to 1 (always). */
+  readonly keeperMissChance: number;
 }

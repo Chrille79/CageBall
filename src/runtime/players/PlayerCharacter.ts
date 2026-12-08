@@ -74,6 +74,15 @@ export class PlayerCharacter {
     logic.tackleStarted.subscribe(() =>
       this.show('tackle', this.timing.tackleFadeTime, this.timing.tackleStartOffset),
     );
+    // There is no clip of its own for the goalkeeper's dive yet, so the tackle stands in.
+    logic.diveStarted.subscribe(() =>
+      this.show('tackle', this.timing.tackleFadeTime, this.timing.tackleStartOffset),
+    );
+    logic.diveEnded.subscribe(() => {
+      if (logic.state === PlayerState.Ready) {
+        this.show('locomotion', this.timing.tackleRecoverTime, 0);
+      }
+    });
     logic.tackled.subscribe(() => this.show('stunned', this.timing.stunFadeTime, 0));
     logic.tackleEnded.subscribe(() => {
       // A tackle can also end by being knocked down. Then the fall is already playing.

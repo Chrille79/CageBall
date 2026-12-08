@@ -8,6 +8,7 @@ import { goalAt } from '../../core/arena/ArenaLayout';
 import { formationPosition } from '../../core/match/Formation';
 import { attackDirectionOf, MatchFlow, type MatchTimings } from '../../core/match/MatchFlow';
 import type { SettingsStore } from '../../core/settings/Settings';
+import { Signal } from '../../core/Signal';
 import { Team } from '../../core/Team';
 import { readArenaDimensions } from '../arena/arenaDimensions';
 import type { Ball } from '../ball/Ball';
@@ -26,6 +27,9 @@ import { PlayerCharacter } from '../players/PlayerCharacter';
 export class Match implements AiMatchView {
   /** Goals, score and kickoffs. Subscribe to its events for sound and effects. */
   readonly flow: MatchFlow;
+
+  /** Raised when a goalkeeper stops a shot. The value is the goalkeeper. */
+  readonly saved = new Signal<Player>();
 
   /** Add this to the scene. It holds all the players. */
   readonly group = new Group();
@@ -63,6 +67,7 @@ export class Match implements AiMatchView {
       def.formation.forEach((slot, index) => {
         const player = new Player(settings, physics, ball, team, slot.role, everyone);
         player.root.name = `${def.name} ${index + 1} ${slot.role}`;
+        player.logic.saved.subscribe(() => this.saved.emit(player));
         into.push(player);
         everyone.push(player);
         this.group.add(player.root);

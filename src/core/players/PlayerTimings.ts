@@ -4,6 +4,10 @@ export interface PlayerTimings {
   readonly tackleDuration: number;
   /** Wait after a tackle ends before the next one can start. */
   readonly tackleCooldown: number;
+  /** How long a goalkeeper's dive lasts. */
+  readonly diveDuration: number;
+  /** Wait after a dive ends before the next one can start. */
+  readonly diveCooldown: number;
   /** How long a tackled player stays down. */
   readonly stunDuration: number;
   /** Wait after losing the ball before the same player can take it again. */

@@ -9,6 +9,7 @@ import type { PlayerTimings } from './PlayerTimings';
 export class PlayerLogic {
   private stateTimeLeft = 0;
   private tackleCooldownLeft = 0;
+  private diveCooldownLeft = 0;
   private pickupCooldownLeft = 0;
   private currentState: PlayerState = PlayerState.Ready;
   private holdsBall = false;
@@ -25,6 +26,14 @@ export class PlayerLogic {
   readonly tackleStarted = new Signal<void>();
 
   readonly tackleEnded = new Signal<void>();
+
+  /** Raised when a goalkeeper throws themselves to save a shot. */
+  readonly diveStarted = new Signal<void>();
+
+  readonly diveEnded = new Signal<void>();
+
+  /** Raised when the player stops a shot: takes a fast ball, or takes the ball in a dive. */
+  readonly saved = new Signal<void>();
 
   /** Raised when this player gets knocked down by a tackle. */
   readonly tackled = new Signal<void>();
@@ -52,7 +61,13 @@ export class PlayerLogic {
   }
 
   get canTakeBall(): boolean {
-    return this.currentState === PlayerState.Ready && !this.holdsBall && this.pickupCooldownLeft <= 0;
+    const onTheirFeet =
+      this.currentState === PlayerState.Ready || this.currentState === PlayerState.Diving;
+    return onTheirFeet && !this.holdsBall && this.pickupCooldownLeft <= 0;
+  }
+
+  get canDive(): boolean {
+    return this.currentState === PlayerState.Ready && !this.holdsBall && this.diveCooldownLeft <= 0;
   }
 
   get canTackle(): boolean {
@@ -69,6 +84,7 @@ export class PlayerLogic {
 
     if (this.currentState === PlayerState.Ready) {
       this.tackleCooldownLeft = Math.max(0, this.tackleCooldownLeft - deltaTime);
+      this.diveCooldownLeft = Math.max(0, this.diveCooldownLeft - deltaTime);
       return;
     }
 
@@ -82,18 +98,25 @@ export class PlayerLogic {
     if (finished === PlayerState.Tackling) {
       this.tackleCooldownLeft = this.timings.tackleCooldown;
       this.tackleEnded.emit();
+    } else if (finished === PlayerState.Diving) {
+      this.diveCooldownLeft = this.timings.diveCooldown;
+      this.diveEnded.emit();
     } else {
       this.recovered.emit();
     }
   }
 
-  tryTakeBall(): boolean {
+  /** Takes the ball. Say `fastBall` when the ball came flying, so that it counts as a save. */
+  tryTakeBall(fastBall = false): boolean {
     if (!this.canTakeBall) {
       return false;
     }
 
     this.holdsBall = true;
     this.ballTaken.emit();
+    if (fastBall || this.currentState === PlayerState.Diving) {
+      this.saved.emit();
+    }
     return true;
   }
 
@@ -135,6 +158,17 @@ export class PlayerLogic {
     return true;
   }
 
+  tryStartDive(): boolean {
+    if (!this.canDive) {
+      return false;
+    }
+
+    this.currentState = PlayerState.Diving;
+    this.stateTimeLeft = this.timings.diveDuration;
+    this.diveStarted.emit();
+    return true;
+  }
+
   /** Knocks this player down. Returns false if they are already down. */
   receiveTackle(): boolean {
     if (this.currentState === PlayerState.Stunned) {
@@ -142,11 +176,16 @@ export class PlayerLogic {
     }
 
     const wasTackling = this.currentState === PlayerState.Tackling;
+    const wasDiving = this.currentState === PlayerState.Diving;
     this.currentState = PlayerState.Stunned;
     this.stateTimeLeft = this.timings.stunDuration;
     if (wasTackling) {
       this.tackleCooldownLeft = this.timings.tackleCooldown;
       this.tackleEnded.emit();
+    }
+    if (wasDiving) {
+      this.diveCooldownLeft = this.timings.diveCooldown;
+      this.diveEnded.emit();
     }
 
     if (this.holdsBall) {

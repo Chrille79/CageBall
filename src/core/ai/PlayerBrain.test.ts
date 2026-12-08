@@ -20,6 +20,11 @@ const tuning: AiTuning = {
   attackPush: 3,
   keeperDistance: 2,
   keeperRushDistance: 6,
+  keeperShotSpeed: 8,
+  keeperDiveTime: 0.5,
+  keeperDiveReach: 3,
+  keeperStandReach: 1,
+  keeperMissChance: 0,
 };
 
 function at(x: number, z: number, options: Partial<AiPlayerInfo> = {}): AiPlayerInfo {
@@ -183,5 +188,71 @@ describe('PlayerBrain', () => {
     }
 
     expect(aims[0]).not.toEqual(aims[1]);
+  });
+
+  describe('goalkeeper saves', () => {
+    const team = [at(-18, 0, keeper), at(5, 0)];
+    const shot = (ball: Vec3, velocity: Vec3, custom: Partial<AiTuning> = {}, brain = new PlayerBrain(1)) =>
+      brain.decide({ ...snapshot(0, team, [at(-8, 3)], ball), ballVelocity: velocity }, { ...tuning, ...custom });
+
+    it('dives towards a shot that goes for the corner', () => {
+      const decision = shot(vec3(-10, 0, 0), vec3(-24, 0, 7.5));
+
+      expect(decision.action).toBe(AiAction.Dive);
+      expect(decision.aim).toEqual(vec3(0, 0, 1));
+    });
+
+    it('dives the other way for the other corner', () => {
+      const decision = shot(vec3(-10, 0, 0), vec3(-24, 0, -7.5));
+
+      expect(decision.action).toBe(AiAction.Dive);
+      expect(decision.aim).toEqual(vec3(0, 0, -1));
+    });
+
+    it('stays on its feet for a shot straight at it', () => {
+      const decision = shot(vec3(-10, 0, 0), vec3(-24, 0, 1));
+
+      expect(decision.action).toBe(AiAction.None);
+      expect(decision.move).toEqual(ZERO);
+    });
+
+    it('steps sideways and waits while the shot is still far away', () => {
+      const decision = shot(vec3(10, 0, 0), vec3(-24, 0, 2));
+
+      expect(decision.action).toBe(AiAction.None);
+      expect(decision.move).toEqual(vec3(0, 0, 1));
+      expect(decision.sprint).toBe(true);
+    });
+
+    it('does not dive for a shot it cannot reach', () => {
+      const decision = shot(vec3(-10, 0, 0), vec3(-24, 0, 7.5), { keeperDiveReach: 2 });
+      expect(decision.action).toBe(AiAction.None);
+    });
+
+    it('leaves a ball that goes wide of the goal', () => {
+      const decision = shot(vec3(-10, 0, 0), vec3(-24, 0, 20));
+      expect(decision.action).toBe(AiAction.None);
+    });
+
+    it('does not treat a slow ball as a shot', () => {
+      const decision = shot(vec3(-10, 0, 0), vec3(-4, 0, 1.2));
+      expect(decision.action).toBe(AiAction.None);
+    });
+
+    it('never dives when it always misses', () => {
+      const decision = shot(vec3(-10, 0, 0), vec3(-24, 0, 7.5), { keeperMissChance: 1 });
+      expect(decision.action).toBe(AiAction.None);
+    });
+
+    it('makes up its mind once per shot', () => {
+      const custom = { keeperMissChance: 0.5 };
+      for (let seed = 1; seed <= 20; seed++) {
+        const brain = new PlayerBrain(seed);
+        const first = shot(vec3(-10, 0, 0), vec3(-24, 0, 7.5), custom, brain).action;
+        for (let i = 0; i < 5; i++) {
+          expect(shot(vec3(-11, 0, 0.3), vec3(-24, 0, 7.5), custom, brain).action).toBe(first);
+        }
+      }
+    });
   });
 });

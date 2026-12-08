@@ -1,4 +1,5 @@
 import { aiSettings } from '../../content/settings/match';
+import { keeperSettings, playerSettings } from '../../content/settings/player';
 import { AiAction, type AiDecision, type AiPlayerInfo, type AiSnapshot } from '../../core/ai/AiTypes';
 import { PlayerBrain } from '../../core/ai/PlayerBrain';
 import { attackDirectionOf } from '../../core/match/MatchFlow';
@@ -25,6 +26,8 @@ export interface AiMatchView {
  */
 export class AiController {
   private readonly tuning;
+  private readonly keeping;
+  private readonly feel;
   private readonly match: AiMatchView;
   private readonly player: Player;
   private readonly brain: PlayerBrain;
@@ -39,6 +42,8 @@ export class AiController {
     seed: number,
   ) {
     this.tuning = settings.values(aiSettings);
+    this.keeping = settings.values(keeperSettings);
+    this.feel = settings.values(playerSettings);
     this.match = match;
     this.player = player;
     this.brain = new PlayerBrain(seed);
@@ -73,7 +78,14 @@ export class AiController {
     }
 
     this.timeToNextDecision = this.tuning.reactionTime;
-    this.apply(this.brain.decide(this.snapshot(), this.tuning));
+    this.apply(
+      this.brain.decide(this.snapshot(), {
+        ...this.tuning,
+        // How far the goalkeeper reaches follows from how the dive itself is set up.
+        keeperDiveReach: this.keeping.diveDistance + this.keeping.saveReach,
+        keeperStandReach: this.feel.controlRadius * 0.8,
+      }),
+    );
   }
 
   private snapshot(): AiSnapshot {
@@ -106,6 +118,10 @@ export class AiController {
       case AiAction.Tackle:
         this.player.setMove(decision.aim);
         this.player.tackle();
+        break;
+      case AiAction.Dive:
+        this.player.setMove(decision.aim);
+        this.player.dive();
         break;
     }
   }

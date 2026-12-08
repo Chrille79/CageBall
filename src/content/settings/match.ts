@@ -122,6 +122,31 @@ export const aiSettings = defineSettings('ai', 'Datorspelare', {
     default: 6,
     step: 0.1,
   },
+  keeperShotSpeed: {
+    label: 'Målvakten ser ett skott',
+    description:
+      'En lös boll som kommer mot målet fortare än så här, i meter per sekund, räknas som ett skott som målvakten försöker rädda.',
+    min: 1,
+    max: 30,
+    default: 8,
+    step: 0.5,
+  },
+  keeperDiveTime: {
+    label: 'Målvakten kastar sig',
+    description:
+      'Målvakten kastar sig när skottet är framme inom så här många sekunder. Lägre = kastar sig senare och räddar färre.',
+    min: 0.05,
+    max: 1.5,
+    default: 0.45,
+  },
+  keeperMissChance: {
+    label: 'Målvakten missar',
+    description:
+      'Hur ofta målvakten inte hinner reagera på ett skott. 0 = försöker alltid rädda, 1 = försöker aldrig.',
+    min: 0,
+    max: 1,
+    default: 0.3,
+  },
 });
 
 /** The glowing ring on the grass around the player a person steers. */

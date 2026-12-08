@@ -4,6 +4,8 @@ export const PlayerState = {
   Ready: 'ready',
   /** In the middle of a tackle lunge. */
   Tackling: 'tackling',
+  /** A goalkeeper throwing themselves sideways to save a shot. */
+  Diving: 'diving',
   /** Knocked down by a tackle and cannot do anything for a moment. */
   Stunned: 'stunned',
 } as const;

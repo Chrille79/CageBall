@@ -1,9 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Group } from 'three/webgpu';
 import { playerBody } from '../../content/characters';
-import { playerSettings } from '../../content/settings/player';
+import { keeperSettings, playerSettings } from '../../content/settings/player';
 import { deltaAngle } from '../../core/camera/CameraFraming';
-import type { PlayerRole } from '../../core/ai/AiTypes';
+import { PlayerRole } from '../../core/ai/AiTypes';
 import type { Vec3 } from '../../core/math/Vec3';
 import { PlayerLogic } from '../../core/players/PlayerLogic';
 import {
@@ -53,6 +53,7 @@ export class Player implements BallHolder {
   readonly root = new Group();
 
   private readonly feel;
+  private readonly keeping;
   private readonly ball: Ball;
   private readonly everyone: readonly Player[];
   private readonly body: RAPIER.RigidBody;
@@ -82,6 +83,7 @@ export class Player implements BallHolder {
     everyone: readonly Player[],
   ) {
     this.feel = settings.values(playerSettings);
+    this.keeping = settings.values(keeperSettings);
     this.ball = ball;
     this.team = team;
     this.role = role;
@@ -185,6 +187,25 @@ export class Player implements BallHolder {
     this.tackleHits.clear();
   }
 
+  /**
+   * Throws the player sideways to save a shot, the way the stick points or else straight ahead.
+   * A ball within reach during the dive is caught. Does nothing while holding the ball.
+   */
+  dive(): void {
+    if (!this.logic.tryStartDive()) {
+      return;
+    }
+
+    const move = this.moveInput;
+    if (move.x * move.x + move.z * move.z > 0.04) {
+      const size = Math.hypot(move.x, move.z);
+      this.tackleDirection = { x: move.x / size, y: 0, z: move.z / size };
+      this.currentYaw = yawOf(this.tackleDirection);
+    } else {
+      this.tackleDirection = forwardOf(this.currentYaw);
+    }
+  }
+
   /** Called by an opponent's tackle. Knocks this player down and sends the ball flying. */
   receiveTackle(direction: Vec3, knockSpeed: number): void {
     const hadBall = this.logic.hasBall;
@@ -243,6 +264,8 @@ export class Player implements BallHolder {
     return {
       tackleDuration: this.feel.tackleDuration,
       tackleCooldown: this.feel.tackleCooldown,
+      diveDuration: this.keeping.diveDuration,
+      diveCooldown: this.keeping.diveCooldown,
       stunDuration: this.feel.stunDuration,
       ballPickupCooldown: this.feel.ballPickupCooldown,
     };
@@ -261,6 +284,12 @@ export class Player implements BallHolder {
         const speed = feel.tackleDistance / feel.tackleDuration;
         flat = { x: this.tackleDirection.x * speed, y: 0, z: this.tackleDirection.z * speed };
         this.hitOpponentsInReach();
+        break;
+      }
+
+      case PlayerState.Diving: {
+        const speed = this.keeping.diveDistance / this.keeping.diveDuration;
+        flat = { x: this.tackleDirection.x * speed, y: 0, z: this.tackleDirection.z * speed };
         break;
       }
 
@@ -322,14 +351,19 @@ export class Player implements BallHolder {
     const own = this.body.translation();
     const ball = this.ball.position;
     const height = ball.y - own.y;
-    const reach = this.feel.controlRadius;
+    const diving = this.logic.state === PlayerState.Diving;
+    const reach = diving ? this.keeping.saveReach : this.feel.controlRadius;
+    const maxHeight = diving ? this.keeping.saveHeight : MAX_PICKUP_HEIGHT;
     const x = ball.x - own.x;
     const z = ball.z - own.z;
-    if (height > MAX_PICKUP_HEIGHT || x * x + z * z > reach * reach) {
+    if (height > maxHeight || x * x + z * z > reach * reach) {
       return;
     }
 
-    if (this.logic.tryTakeBall()) {
+    // A goalkeeper who stops a ball that comes flying has made a save.
+    const speed = Math.hypot(this.ball.velocity.x, this.ball.velocity.y, this.ball.velocity.z);
+    const fastBall = this.role === PlayerRole.Goalkeeper && speed >= this.keeping.saveBallSpeed;
+    if (this.logic.tryTakeBall(fastBall)) {
       this.ball.setHolder(this);
     }
   }
@@ -350,7 +384,8 @@ export class Player implements BallHolder {
 
     // If something is in the way and the ball falls far behind, let go of it.
     const distance = Math.hypot(toTarget.x, toTarget.y, toTarget.z);
-    if (distance > 2 * this.feel.controlRadius) {
+    const leash = 2 * Math.max(this.feel.controlRadius, this.keeping.saveReach);
+    if (distance > leash && this.logic.state !== PlayerState.Diving) {
       this.logic.dropBall();
       return;
     }

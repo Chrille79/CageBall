@@ -102,7 +102,12 @@ export class HumanController {
       player.shoot();
     }
     if (commands.tackle) {
-      player.tackle();
+      // The goalkeeper throws themselves instead of tackling.
+      if (player.role === PlayerRole.Goalkeeper) {
+        player.dive();
+      } else {
+        player.tackle();
+      }
     }
   }
 

@@ -158,6 +158,56 @@ export const playerSettings = defineSettings('player', 'Spelare', {
   },
 });
 
+/** How the goalkeeper throws themselves to save shots. */
+export const keeperSettings = defineSettings('keeper', 'Målvakt', {
+  diveDistance: {
+    label: 'Kastets längd',
+    description: 'Hur långt åt sidan målvakten kastar sig, i meter.',
+    min: 0.5,
+    max: 6,
+    default: 1.8,
+    step: 0.1,
+  },
+  diveDuration: {
+    label: 'Kastets tid',
+    description: 'Hur länge ett kast pågår, i sekunder. Kortare tid = snabbare målvakt.',
+    min: 0.1,
+    max: 1,
+    default: 0.3,
+  },
+  diveCooldown: {
+    label: 'Väntetid mellan kast',
+    description: 'Hur länge målvakten måste vänta efter ett kast innan nästa, i sekunder.',
+    min: 0,
+    max: 3,
+    default: 1,
+  },
+  saveReach: {
+    label: 'Räckvidd i kastet',
+    description: 'Hur nära bollen målvakten måste vara för att fånga den medan den kastar sig, i meter.',
+    min: 0.5,
+    max: 3,
+    default: 1.3,
+  },
+  saveHeight: {
+    label: 'Räddar upp till höjd',
+    description:
+      'Hur högt över gräset målvakten når en boll i kastet, i meter. Skott över den höjden går förbi.',
+    min: 0.5,
+    max: 4,
+    default: 2.2,
+  },
+  saveBallSpeed: {
+    label: 'Fart som räknas som räddning',
+    description:
+      'När målvakten fångar en boll som går fortare än så här, i meter per sekund, räknas det som en räddning och texten visas.',
+    min: 1,
+    max: 40,
+    default: 10,
+    step: 0.5,
+  },
+});
+
 /** How the stick on the gamepad is read. */
 export const controlSettings = defineSettings('controls', 'Styrning', {
   stickDeadzone: {

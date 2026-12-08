@@ -22,11 +22,14 @@ import {
   type AiSnapshot,
   type AiTuning,
 } from './AiTypes';
+import { predictCrossing } from './ShotPrediction';
 
 const ARRIVE_DISTANCE = 0.6;
 const SLOW_DOWN_DISTANCE = 2;
 const PASS_LANE_WIDTH = 1.4;
 const EDGE_MARGIN = 1.5;
+/** A shot that would pass this far outside a post still makes the goalkeeper react, in meters. */
+const POST_MARGIN = 0.5;
 
 /**
  * Simple football brain for one player nobody is steering. With the ball: shoot when close,
@@ -36,6 +39,8 @@ const EDGE_MARGIN = 1.5;
  */
 export class PlayerBrain {
   private readonly random: SeededRandom;
+  /** Whether the goalkeeper fails to react to the shot that is on its way. Decided once per shot. */
+  private missesShot: boolean | undefined;
 
   constructor(seed: number) {
     this.random = new SeededRandom(seed);
@@ -61,7 +66,11 @@ export class PlayerBrain {
 
     if (self.role === PlayerRole.Goalkeeper) {
       const ballIsLoose = !teamHasBall && !opponentHolder;
-      return decideKeeper(snapshot, tuning, self, ballIsLoose, chaseTarget);
+      const save = ballIsLoose ? this.decideSave(snapshot, tuning, self) : undefined;
+      if (!ballIsLoose) {
+        this.missesShot = undefined;
+      }
+      return save ?? decideKeeper(snapshot, tuning, self, ballIsLoose, chaseTarget);
     }
 
     if (!teamHasBall && indexOfChaser(snapshot, chaseTarget) === snapshot.selfIndex) {
@@ -115,6 +124,50 @@ export class PlayerBrain {
       sprint: true,
       action: AiAction.None,
       aim: ZERO,
+    };
+  }
+
+  /**
+   * Stops a shot: steps into its path when that is enough, and dives when it is not.
+   * Gives nothing when no shot is on its way, or when this is one the goalkeeper misses.
+   */
+  private decideSave(
+    snapshot: AiSnapshot,
+    tuning: AiTuning,
+    self: AiPlayerInfo,
+  ): AiDecision | undefined {
+    const side = -snapshot.attackDirection;
+    const goalLine = side * snapshot.pitchLength * 0.5;
+    const atGoal = predictCrossing(snapshot.ballPosition, snapshot.ballVelocity, goalLine);
+    const isShot =
+      atGoal !== undefined &&
+      snapshot.ballVelocity.x * side >= tuning.keeperShotSpeed &&
+      Math.abs(atGoal.z) <= snapshot.goalWidth * 0.5 + POST_MARGIN;
+    if (!isShot) {
+      this.missesShot = undefined;
+      return undefined;
+    }
+
+    this.missesShot ??= this.random.next() < tuning.keeperMissChance;
+    if (this.missesShot) {
+      return undefined;
+    }
+
+    // Meet the ball where it passes the goalkeeper, or on the goal line if it is already past.
+    const crossing =
+      predictCrossing(snapshot.ballPosition, snapshot.ballVelocity, self.position.x) ?? atGoal;
+    const sideways = crossing.z - self.position.z;
+    const direction = vec3(0, 0, Math.sign(sideways));
+    if (Math.abs(sideways) <= tuning.keeperStandReach) {
+      return { move: ZERO, sprint: false, action: AiAction.None, aim: ZERO };
+    }
+
+    const dives = crossing.time <= tuning.keeperDiveTime && Math.abs(sideways) <= tuning.keeperDiveReach;
+    return {
+      move: direction,
+      sprint: true,
+      action: dives ? AiAction.Dive : AiAction.None,
+      aim: direction,
     };
   }
 

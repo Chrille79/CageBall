@@ -5,6 +5,8 @@ import { PlayerState } from './PlayerState';
 
 const TACKLE_DURATION = 0.25;
 const TACKLE_COOLDOWN = 0.8;
+const DIVE_DURATION = 0.3;
+const DIVE_COOLDOWN = 1;
 const STUN_DURATION = 1;
 const PICKUP_COOLDOWN = 0.5;
 
@@ -12,6 +14,8 @@ function create(): PlayerLogic {
   return new PlayerLogic({
     tackleDuration: TACKLE_DURATION,
     tackleCooldown: TACKLE_COOLDOWN,
+    diveDuration: DIVE_DURATION,
+    diveCooldown: DIVE_COOLDOWN,
     stunDuration: STUN_DURATION,
     ballPickupCooldown: PICKUP_COOLDOWN,
   });
@@ -161,5 +165,64 @@ describe('PlayerLogic', () => {
 
     expect(player.hasBall).toBe(false);
     expect(kicks.count).toBe(0);
+  });
+
+  it('dives for the duration and then needs a cooldown', () => {
+    const player = create();
+    const started = counter(player.diveStarted);
+    const ended = counter(player.diveEnded);
+
+    expect(player.tryStartDive()).toBe(true);
+    expect(player.state).toBe(PlayerState.Diving);
+    expect(player.tryStartDive()).toBe(false);
+
+    player.tick(DIVE_DURATION + 0.01);
+    expect(player.state).toBe(PlayerState.Ready);
+    expect(player.canDive).toBe(false);
+
+    player.tick(DIVE_COOLDOWN + 0.01);
+    expect(player.canDive).toBe(true);
+    expect(started.count).toBe(1);
+    expect(ended.count).toBe(1);
+  });
+
+  it('is not allowed to dive with the ball', () => {
+    const player = create();
+    player.tryTakeBall();
+    expect(player.tryStartDive()).toBe(false);
+  });
+
+  it('counts a ball taken in a dive as a save', () => {
+    const player = create();
+    const saves = counter(player.saved);
+    player.tryStartDive();
+
+    expect(player.tryTakeBall()).toBe(true);
+
+    expect(saves.count).toBe(1);
+    expect(player.hasBall).toBe(true);
+  });
+
+  it('counts a fast ball as a save, but not a slow one', () => {
+    const slow = create();
+    const fast = create();
+    const saves = counter(slow.saved, fast.saved);
+
+    slow.tryTakeBall();
+    expect(saves.count).toBe(0);
+
+    fast.tryTakeBall(true);
+    expect(saves.count).toBe(1);
+  });
+
+  it('ends its own dive when tackled in the middle of it', () => {
+    const player = create();
+    const ended = counter(player.diveEnded);
+    player.tryStartDive();
+
+    player.receiveTackle();
+
+    expect(player.state).toBe(PlayerState.Stunned);
+    expect(ended.count).toBe(1);
   });
 });

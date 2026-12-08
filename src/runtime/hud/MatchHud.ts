@@ -5,10 +5,14 @@ import { matchTexts } from '../../content/texts';
 import { formatClock } from '../../core/hud/Clock';
 import { placeOffscreenArrow, type ViewportPoint } from '../../core/hud/OffscreenArrow';
 import type { SettingsStore } from '../../core/settings/Settings';
+import { MatchPhase } from '../../core/match/MatchFlow';
 import { Team } from '../../core/Team';
 import type { Match } from '../match/Match';
 import type { HumanController } from '../players/HumanController';
 import './matchHud.css';
+
+/** How long the text for a save stays on the screen, in seconds. */
+const SAVE_TEXT_TIME = 1;
 
 const cssColor = (rgb: Rgb): string =>
   `rgb(${rgb.map((part) => Math.round(Math.min(1, part) * 255)).join(' ')})`;
@@ -30,6 +34,9 @@ export class MatchHud {
   private readonly bannerTitle: HTMLElement;
   private readonly bannerLine: HTMLElement;
   private shownClock = '';
+  /** When a short text like the save should go away again, in seconds since the game started. */
+  private hideBannerAt = Infinity;
+  private now = 0;
   private readonly point = new Vector3();
 
   constructor(
@@ -79,6 +86,12 @@ export class MatchHud {
       this.showScore();
       this.showBanner(matchTexts.goal, '', cssColor(match.teamOf(team).color));
     });
+    match.saved.subscribe((keeper) => {
+      if (match.flow.phase === MatchPhase.Playing) {
+        this.showBanner(matchTexts.save, '', cssColor(match.teamOf(keeper.team).color));
+        this.hideBannerAt = this.now + SAVE_TEXT_TIME;
+      }
+    });
     match.flow.halfTime.subscribe(() => this.showBanner(matchTexts.halfTime, '', '#fff'));
     match.flow.fullTime.subscribe((winner) => {
       const result =
@@ -120,6 +133,11 @@ ${matchTexts.playAgain}`, color);
 
   /** Call once per drawn frame, after the camera has moved. `time` is seconds since the game started. */
   update(time: number): void {
+    this.now = time;
+    if (time >= this.hideBannerAt) {
+      this.banner.hidden = true;
+      this.hideBannerAt = Infinity;
+    }
     this.showClock();
 
     const pointer = this.pointer;
@@ -168,6 +186,7 @@ ${matchTexts.playAgain}`, color);
     this.bannerTitle.style.color = color;
     this.bannerLine.textContent = line;
     this.banner.hidden = false;
+    this.hideBannerAt = Infinity;
   }
 
   private showClock(): void {

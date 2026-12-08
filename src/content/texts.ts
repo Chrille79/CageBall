@@ -2,6 +2,8 @@
 export const matchTexts = {
   /** Shown in the middle of the screen after a goal. */
   goal: 'MÅL!',
+  /** Shown for a moment when a goalkeeper stops a shot. */
+  save: 'RÄDDNING!',
   halfTime: 'HALVTID',
   fullTime: 'SLUT!',
   /** Shown under the final whistle. `{team}` becomes the winner's name. */
