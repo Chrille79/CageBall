@@ -171,7 +171,16 @@ export const controlSettings = defineSettings('controls', 'Styrning', {
   followTheBall: {
     label: 'Följ bollen',
     description:
-      '1 = du tar automatiskt över den lagkamrat som får bollen. 0 = du byter bara spelare själv, med LB eller Q.',
+      '1 = du tar automatiskt över den lagkamrat som får bollen. 0 = du byter bara spelare själv, med LB eller passknappen (Q eller J på tangentbordet).',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 1,
+  },
+  switchOnPass: {
+    label: 'Byt till den du passar',
+    description:
+      '1 = när du passar till en lagkamrat blir du genast den spelaren, så att du kan springa och möta bollen. 0 = du byter först när bollen kommer fram.',
     min: 0,
     max: 1,
     default: 1,

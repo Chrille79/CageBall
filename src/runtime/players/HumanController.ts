@@ -11,6 +11,9 @@ import type { PlayerInput } from '../input/PlayerInput';
 import type { Match } from '../match/Match';
 import type { Player } from './Player';
 
+/** How long a pass counts as on its way, in seconds. Until then the receiver is not switched away from. */
+const PASS_WAIT_TIME = 3;
+
 /**
  * Steers one player with one person's gamepad or keyboard. Movement follows the camera's view:
  * up on the stick is away from the camera. The person can switch between the players
@@ -29,6 +32,10 @@ export class HumanController {
   private readonly feel;
   private readonly forward = new Vector3();
   private current: Player;
+
+  /** The teammate a pass is on its way to, and how long to keep waiting for it to arrive. */
+  private passReceiver: Player | undefined;
+  private passWaitLeft = 0;
 
   constructor(
     settings: SettingsStore,
@@ -58,14 +65,22 @@ export class HumanController {
     return this.current;
   }
 
-  /** Call once per drawn frame, before the physics. */
-  update(): void {
+  /** Call once per drawn frame, before the physics. `deltaTime` is the frame's length in seconds. */
+  update(deltaTime: number): void {
     const commands = this.input.read();
+
+    this.passWaitLeft -= deltaTime;
+    if (this.passWaitLeft <= 0 || this.match.ball.holder) {
+      this.passReceiver = undefined;
+    }
 
     if (this.controls.followTheBall >= 0.5) {
       this.followTheBall();
     }
-    if (commands.switchPlayer) {
+    // Without the ball the pass button has nothing to pass, so it switches player instead.
+    const passSwitches = commands.pass && !this.current.hasBall;
+    if (commands.switchPlayer || passSwitches) {
+      this.passReceiver = undefined;
       this.switchTo(this.closestToBall());
     }
 
@@ -75,7 +90,7 @@ export class HumanController {
     player.setMove(direction);
     player.setSprint(commands.sprint);
 
-    if (commands.pass) {
+    if (commands.pass && !passSwitches) {
       this.pass(direction);
     }
     if (commands.shoot) {
@@ -112,8 +127,9 @@ export class HumanController {
       return;
     }
 
-    // Nobody wants to be left steering the goalkeeper once the ball is gone.
-    if (this.current.role === PlayerRole.Goalkeeper) {
+    // Nobody wants to be left steering the goalkeeper once the ball is gone,
+    // unless a pass is on its way there.
+    if (this.current.role === PlayerRole.Goalkeeper && this.current !== this.passReceiver) {
       this.switchTo(this.closestToBall());
     }
   }
@@ -145,11 +161,20 @@ export class HumanController {
     );
 
     const target = mates[index];
-    if (target) {
-      const theirs = target.position;
-      player.pass({ x: theirs.x - own.x, y: 0, z: theirs.z - own.z });
-    } else {
+    if (!target) {
       player.pass();
+      return;
+    }
+
+    const theirs = target.position;
+    const hadBall = player.hasBall;
+    player.pass({ x: theirs.x - own.x, y: 0, z: theirs.z - own.z });
+
+    // You become the one you pass to, so you can run to meet the ball.
+    if (hadBall && !player.hasBall && this.controls.switchOnPass >= 0.5) {
+      this.passReceiver = target;
+      this.passWaitLeft = PASS_WAIT_TIME;
+      this.switchTo(target);
     }
   }
 }

@@ -147,7 +147,7 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
     elapsed += frameTime;
 
     input.update();
-    human.update();
+    human.update(frameTime);
     rebuildArena();
     const blend = physics.advance(frameTime);
     ball.updateVisual(blend);
