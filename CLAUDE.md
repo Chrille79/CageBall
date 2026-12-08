@@ -40,7 +40,7 @@ Teknikvalet är avstämt med användaren och låst.
 
 * TypeScript och Vite.
 * Three.js med WebGPU-renderaren (`three/webgpu`), som själv faller tillbaka till WebGL 2 där WebGPU saknas.
-* Rapier för fysik. Installeras i steg 3, när bollfysiken byggs.
+* Rapier för fysik (paketet `@dimforge/rapier3d-compat`).
 * Vitest för tester.
 * Handkontroller via webbläsarens Gamepad API, tangentbord som reserv.
 * Publicering som statisk sida, så att spelet går att dela med en länk.
