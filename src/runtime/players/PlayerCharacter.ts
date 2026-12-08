@@ -1,5 +1,11 @@
-import { AnimationMixer, LoopOnce, LoopRepeat, type AnimationAction } from 'three/webgpu';
-import type { AnimationName } from '../../content/characters';
+import {
+  AnimationMixer,
+  LoopOnce,
+  LoopRepeat,
+  type AnimationAction,
+  type AnimationClip,
+} from 'three/webgpu';
+import { character, type AnimationName } from '../../content/characters';
 import type { Rgb } from '../../content/palette';
 import { playerSettings, playerAnimationSettings } from '../../content/settings/player';
 import { PlayerRole } from '../../core/ai/AiTypes';
@@ -18,6 +24,7 @@ type Pose =
   | 'tackle'
   | 'dive'
   | 'keeperCatch'
+  | 'keeperMiss'
   | 'stunned'
   | 'standUp';
 
@@ -31,6 +38,7 @@ const POSES: readonly Pose[] = [
   'tackle',
   'dive',
   'keeperCatch',
+  'keeperMiss',
   'stunned',
   'standUp',
 ];
@@ -43,14 +51,23 @@ const STEPS: readonly Step[] = ['jog', 'jogBackward', 'jogLeft', 'jogRight'];
 /** When a movement this far through its clip has played, it hands over to standing and running. */
 const CATCH_EXIT_POINT = 0.9;
 
+/** The goalkeeper stops looking sad and starts running when moving this part of full jog speed. */
+const MISS_BREAK_SPEED = 0.5;
+
+/** A tackle clip, and how much later in it than in the first one the body reaches the ground. */
+interface TackleVariant {
+  readonly action: AnimationAction;
+  readonly delay: number;
+}
+
 /**
  * Shows the character for one player and plays its animations from what the player does:
- * running every way, pass, shot, tackle, the goalkeeper's dive and catch,
+ * running every way, pass, shot, tackle, the goalkeeper's dive, catch and conceded goals,
  * and getting knocked down and up again.
  * It only shows things. It never changes how the player moves or plays.
  */
 export class PlayerCharacter {
-  private readonly player: Player;
+  readonly player: Player;
   private readonly timing;
   private readonly feel;
   private readonly mixer: AnimationMixer;
@@ -58,6 +75,8 @@ export class PlayerCharacter {
   private readonly steps: Record<Step, AnimationAction>;
   private readonly moves: Record<MovePose, AnimationAction>;
   private readonly dives: { left: AnimationAction; right: AnimationAction };
+  private readonly tackles: readonly TackleVariant[];
+  private readonly isKeeper: boolean;
   private readonly weights = Object.fromEntries(POSES.map((pose) => [pose, 0])) as Record<
     Pose,
     number
@@ -76,6 +95,8 @@ export class PlayerCharacter {
   private speed = 0;
   private speedChange = 0;
   private timeOnGround = 0;
+  /** A goal went in while the goalkeeper was down or diving. Shown once they are up again. */
+  private missPending = false;
 
   constructor(assets: CharacterAssets, player: Player, settings: SettingsStore, teamColor: Rgb) {
     this.player = player;
@@ -98,6 +119,7 @@ export class PlayerCharacter {
     };
 
     const isKeeper = player.role === PlayerRole.Goalkeeper;
+    this.isKeeper = isKeeper;
     this.idle = action(isKeeper ? 'keeperIdle' : 'idle', true);
     this.steps = {
       jog: action('jog', true),
@@ -106,12 +128,24 @@ export class PlayerCharacter {
       jogRight: action('jogRight', true),
     };
     this.dives = { left: action('diveLeft', false), right: action('diveRight', false) };
+
+    // The tackles take different time to reach the ground. Each one starts that much later,
+    // so that they all hit the ground at the same moment and the timing settings fit all three.
+    const tackleClips: AnimationName[] = ['tackle', 'tackle2', 'tackle3'];
+    const groundTimes = tackleClips.map((name) => timeToGround(assets.clips[name]));
+    const firstGroundTime = groundTimes[0] ?? 0;
+    this.tackles = tackleClips.map((name, index) => ({
+      action: action(name, false),
+      delay: (groundTimes[index] ?? firstGroundTime) - firstGroundTime,
+    }));
+
     this.moves = {
       pass: action('pass', false),
       shoot: action('shoot', false),
-      tackle: action('tackle', false),
+      tackle: this.tackles[0]!.action,
       dive: this.dives.left,
       keeperCatch: action('keeperCatch', false),
+      keeperMiss: action('keeperMiss', false),
       stunned: action('stunned', false),
       standUp: action('standUp', false),
     };
@@ -123,9 +157,11 @@ export class PlayerCharacter {
     logic.shot.subscribe(() =>
       this.show('shoot', this.timing.shootFadeTime, this.timing.shootStartOffset),
     );
-    logic.tackleStarted.subscribe(() =>
-      this.show('tackle', this.timing.tackleFadeTime, this.timing.tackleStartOffset),
-    );
+    logic.tackleStarted.subscribe(() => {
+      const tackle = this.pickTackle();
+      this.useMove('tackle', tackle.action);
+      this.show('tackle', this.timing.tackleFadeTime, this.timing.tackleStartOffset + tackle.delay);
+    });
     logic.tackleEnded.subscribe(() => {
       // A tackle can also end by being knocked down. Then the fall is already playing.
       if (logic.state === PlayerState.Ready) {
@@ -133,12 +169,12 @@ export class PlayerCharacter {
       }
     });
     logic.diveStarted.subscribe(() => {
-      this.useDive(player.diveSide === 'left' ? this.dives.left : this.dives.right);
+      this.useMove('dive', player.diveSide === 'left' ? this.dives.left : this.dives.right);
       this.show('dive', this.timing.diveFadeTime, this.timing.diveStartOffset);
     });
     logic.diveEnded.subscribe(() => {
       if (logic.state === PlayerState.Ready) {
-        this.show('locomotion', this.timing.diveRecoverTime, 0);
+        this.backOnFeet(this.timing.diveRecoverTime);
       }
     });
     logic.saved.subscribe(() => {
@@ -151,7 +187,36 @@ export class PlayerCharacter {
       this.timeOnGround = 0;
       this.show('stunned', this.timing.stunFadeTime, 0);
     });
-    logic.recovered.subscribe(() => this.show('locomotion', this.timing.stunRecoverTime, 0));
+    logic.recovered.subscribe(() => this.backOnFeet(this.timing.stunRecoverTime));
+  }
+
+  /** The goalkeeper hangs their head when the other team scores. Field players carry on. */
+  showGoalConceded(): void {
+    if (!this.isKeeper) {
+      return;
+    }
+
+    if (this.player.logic.state === PlayerState.Ready) {
+      this.show('keeperMiss', this.timing.missFadeTime, 0);
+    } else {
+      this.missPending = true;
+    }
+  }
+
+  /** Goes straight back to standing, without any blending. Used when everyone lines up. */
+  stand(): void {
+    this.missPending = false;
+    this.show('locomotion', 0, 0);
+  }
+
+  /** After a dive or a fall: back to running, or to looking sad if a goal went in meanwhile. */
+  private backOnFeet(fadeTime: number): void {
+    if (this.missPending) {
+      this.missPending = false;
+      this.show('keeperMiss', fadeTime, 0);
+    } else {
+      this.show('locomotion', fadeTime, 0);
+    }
   }
 
   /** Call once per drawn frame. */
@@ -173,6 +238,7 @@ export class PlayerCharacter {
     this.moves.tackle.timeScale = timing.tacklePlaySpeed;
     this.moves.dive.timeScale = timing.divePlaySpeed;
     this.moves.keeperCatch.timeScale = timing.catchPlaySpeed;
+    this.moves.keeperMiss.timeScale = timing.missPlaySpeed;
     this.moves.stunned.timeScale = timing.stunPlaySpeed;
     this.moves.standUp.timeScale = timing.standUpPlaySpeed;
 
@@ -186,6 +252,12 @@ export class PlayerCharacter {
     } else if (this.pose === 'keeperCatch') {
       if (this.hasPlayed(this.moves.keeperCatch, CATCH_EXIT_POINT)) {
         this.show('locomotion', timing.catchExitTime, 0);
+      }
+    } else if (this.pose === 'keeperMiss') {
+      // Over when the movement is, or as soon as the goalkeeper has to run again.
+      const running = this.speed > timing.jogBlendSpeed * MISS_BREAK_SPEED;
+      if (running || this.hasPlayed(this.moves.keeperMiss, CATCH_EXIT_POINT)) {
+        this.show('locomotion', timing.missExitTime, 0);
       }
     } else if (this.pose === 'stunned') {
       this.timeOnGround += deltaTime;
@@ -249,12 +321,22 @@ export class PlayerCharacter {
     }
   }
 
-  /** Lets the dive show the clip for the side the goalkeeper throws themselves to. */
-  private useDive(dive: AnimationAction): void {
-    const previous = this.moves.dive;
-    if (previous !== dive) {
+  /** Which tackle to show: the one set in the settings, or a random one. */
+  private pickTackle(): TackleVariant {
+    const chosen = Math.round(this.timing.tackleVariant);
+    const index =
+      chosen >= 1 && chosen <= this.tackles.length
+        ? chosen - 1
+        : Math.floor(Math.random() * this.tackles.length);
+    return this.tackles[index] ?? this.tackles[0]!;
+  }
+
+  /** Lets a pose show another clip, such as the dive to the other side or another tackle. */
+  private useMove(pose: MovePose, action: AnimationAction): void {
+    const previous = this.moves[pose];
+    if (previous !== action) {
       previous.setEffectiveWeight(0);
-      this.moves.dive = dive;
+      this.moves[pose] = action;
     }
   }
 
@@ -302,4 +384,26 @@ export class PlayerCharacter {
       }
     }
   }
+}
+
+/**
+ * How far into a clip the body first gets close to its lowest point, in seconds.
+ * Used to line up movements that end on the ground, such as tackles.
+ */
+function timeToGround(clip: AnimationClip): number {
+  const track = clip.tracks.find((candidate) => candidate.name === `${character.rootBone}.position`);
+  if (!track || track.times.length === 0) {
+    return 0;
+  }
+
+  const heights: number[] = [];
+  for (let i = 1; i < track.values.length; i += 3) {
+    heights.push(track.values[i] ?? 0);
+  }
+  const start = heights[0] ?? 0;
+  const lowest = Math.min(...heights);
+  // Close to the ground: most of the way down from the starting height.
+  const nearGround = lowest + (start - lowest) * 0.15;
+  const index = heights.findIndex((height) => height <= nearGround);
+  return track.times[Math.max(0, index)] ?? 0;
 }

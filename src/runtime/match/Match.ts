@@ -80,9 +80,14 @@ export class Match implements AiMatchView {
     spawn(Team.Away, fixture.away, this.away);
     this.placeFormations();
 
-    this.flow.goalScored.subscribe(() => {
+    this.flow.goalScored.subscribe((scorer) => {
       // The net swallows most of the ball's speed, so a goal stays in the goal.
       this.ball.slowDown(this.ballFeel.netSpeedKept);
+      for (const figure of this.figures) {
+        if (figure.player.team !== scorer) {
+          figure.showGoalConceded();
+        }
+      }
     });
     this.flow.kickoff.subscribe(() => this.lineUp());
 
@@ -195,6 +200,9 @@ export class Match implements AiMatchView {
   private lineUp(): void {
     for (const player of this.players) {
       player.teleport(player.homePosition, attackDirectionOf(player.team) * 90);
+    }
+    for (const figure of this.figures) {
+      figure.stand();
     }
     this.ball.place({ x: 0, y: this.ball.radius, z: 0 });
   }

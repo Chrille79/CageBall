@@ -15,11 +15,16 @@ export const character = {
     jogRight: './characters/animations/jog-right.fbx',
     pass: './characters/animations/pass.fbx',
     shoot: './characters/animations/shoot.fbx',
+    /** The tackles. Which one plays is picked at random, or set in the settings. */
     tackle: './characters/animations/tackle.fbx',
+    tackle2: './characters/animations/tackle-2.fbx',
+    tackle3: './characters/animations/tackle-3.fbx',
     stunned: './characters/animations/trip.fbx',
     standUp: './characters/animations/stand-up.fbx',
     keeperIdle: './characters/animations/keeper-idle.fbx',
     keeperCatch: './characters/animations/keeper-catch.fbx',
+    /** The goalkeeper's disappointment when the other team scores. */
+    keeperMiss: './characters/animations/keeper-miss.fbx',
     /** The goalkeeper throws themselves to their own left. */
     diveLeft: './characters/animations/dive-left.fbx',
     /** The goalkeeper throws themselves to their own right. */

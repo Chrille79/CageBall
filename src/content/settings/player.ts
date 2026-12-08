@@ -409,6 +409,15 @@ export const playerAnimationSettings = defineSettings('playerAnimation', 'Figure
     max: 1,
     default: 0.3,
   },
+  tackleVariant: {
+    label: 'Tackling: variant',
+    description:
+      'Vilken tacklingsrörelse figuren gör. 0 = en slumpad varje gång. 1, 2 eller 3 = alltid samma, så att du kan jämföra dem. Alla tre landar på marken lika fort.',
+    min: 0,
+    max: 3,
+    default: 0,
+    step: 1,
+  },
   stunFadeTime: {
     label: 'Bli tacklad: övergång',
     description: 'Hur snabbt figuren börjar ramla när den blir tacklad, i sekunder.',
@@ -509,5 +518,29 @@ export const playerAnimationSettings = defineSettings('playerAnimation', 'Figure
     min: 0,
     max: 1,
     default: 0.2,
+  },
+  missFadeTime: {
+    label: 'Insläppt mål: övergång',
+    description:
+      'Hur snabbt målvakten börjar deppa när motståndarna gör mål, i sekunder.',
+    min: 0,
+    max: 1,
+    default: 0.15,
+  },
+  missPlaySpeed: {
+    label: 'Insläppt mål: tempo',
+    description: 'Hur fort målvaktens deppande rörelse spelas upp. 1 = som den är inspelad.',
+    min: 0.5,
+    max: 3,
+    default: 1.2,
+    step: 0.05,
+  },
+  missExitTime: {
+    label: 'Insläppt mål: övergång tillbaka',
+    description:
+      'Hur snabbt målvakten går tillbaka till att stå och springa när rörelsen är slut eller när den börjar springa, i sekunder.',
+    min: 0,
+    max: 1,
+    default: 0.3,
   },
 });
