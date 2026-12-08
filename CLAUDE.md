@@ -34,16 +34,20 @@ Spelet har en fungerande prototyp i Unity i `D:\Repos\SoccerSlam`. Den är facit
 * Ingen publik syns.
 * Omgivningen (stad, drönare, hologram) väntar tills spelet känns rätt.
 
-## Teknik (förslag, inte beslutat)
+## Teknik (beslutat)
 
-Det här är utgångspunkten. Stäm av med användaren i första steget innan det låses.
+Teknikvalet är avstämt med användaren och låst.
 
 * TypeScript och Vite.
-* Three.js med WebGPU-renderaren, med reserv till WebGL där WebGPU saknas.
-* Rapier för fysik.
+* Three.js med WebGPU-renderaren (`three/webgpu`), som själv faller tillbaka till WebGL 2 där WebGPU saknas.
+* Rapier för fysik. Installeras i steg 3, när bollfysiken byggs.
 * Vitest för tester.
 * Handkontroller via webbläsarens Gamepad API, tangentbord som reserv.
 * Publicering som statisk sida, så att spelet går att dela med en länk.
+
+Kommandon: `npm run dev` startar spelet lokalt, `npm test` kör testerna, `npm run build` typkontrollerar och bygger till `dist/`.
+
+Core hålls rent på två sätt: `tsconfig.core.json` saknar webbläsarens typer, och `tests/architecture.test.ts` underkänner importer ut ur `src/core/`.
 
 Lägg inte till eller byt paket utan att fråga först.
 
