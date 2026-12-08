@@ -1,0 +1,44 @@
+.match-hud__scoreboard {
+  position: fixed;
+  top: 2vh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.6em;
+  align-items: baseline;
+  font: 800 5vh/1.2 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 2px 3px rgb(0 0 0 / 0.7);
+  pointer-events: none;
+}
+
+.match-hud__score {
+  color: #fff;
+}
+
+.match-hud__goal {
+  position: fixed;
+  top: 25vh;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 900 12vh/1.2 system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-shadow: 0 3px 6px rgb(0 0 0 / 0.7);
+  pointer-events: none;
+}
+
+/* An arrowhead that points up. It is turned and moved from code. */
+.match-hud__arrow {
+  position: fixed;
+  aspect-ratio: 0.9;
+  clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%);
+  filter: drop-shadow(0 0 4px rgb(0 0 0 / 0.6));
+  pointer-events: none;
+}
+
+.match-hud__goal[hidden],
+.match-hud__arrow[hidden] {
+  display: none;
+}
