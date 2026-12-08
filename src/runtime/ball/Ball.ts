@@ -9,6 +9,7 @@ import type { BounceInfo } from '../../core/ball/BounceInfo';
 import type { Vec3 } from '../../core/math/Vec3';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { Signal } from '../../core/Signal';
+import { BALL_COLLISION_GROUPS } from '../physics/collisionGroups';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { surfaceColor } from '../settings/settingUniforms';
 
@@ -17,6 +18,12 @@ export interface BallBounce {
   readonly info: BounceInfo;
   readonly point: Vec3;
   readonly normal: Vec3;
+}
+
+/** Something that can have the ball at its feet. The ball passes through it while it does. */
+export interface BallHolder {
+  /** Turns collisions between this holder's body and the ball on or off. */
+  setBallCollision(collides: boolean): void;
 }
 
 /** After a touch begins, the bounce must show up within this many physics steps to count. */
@@ -45,6 +52,7 @@ export class Ball {
   private readonly tracker = new BallBounceTracker();
   private readonly surfaceOf: (colliderHandle: number) => ArenaSurfaceKind | undefined;
   private collider: RAPIER.Collider;
+  private currentHolder: BallHolder | undefined;
 
   private readonly previousPosition = new Vector3();
   private readonly currentPosition = new Vector3();
@@ -116,6 +124,32 @@ export class Ball {
     return this.body.linvel();
   }
 
+  /** Whoever has the ball right now, or undefined when it is free. */
+  get holder(): BallHolder | undefined {
+    return this.currentHolder;
+  }
+
+  /** Gives the ball to a holder. The ball stops colliding with that holder while held. */
+  setHolder(holder: BallHolder): void {
+    if (this.currentHolder === holder) {
+      return;
+    }
+
+    this.currentHolder?.setBallCollision(true);
+    this.currentHolder = holder;
+    holder.setBallCollision(false);
+  }
+
+  /** Frees the ball if the given holder is the one who has it. */
+  releaseFrom(holder: BallHolder): void {
+    if (this.currentHolder !== holder) {
+      return;
+    }
+
+    holder.setBallCollision(true);
+    this.currentHolder = undefined;
+  }
+
   /** Puts the ball at rest at a new place. Used at kickoff. */
   place(position: Vec3): void {
     this.body.setTranslation(position, true);
@@ -128,6 +162,11 @@ export class Ball {
 
   /** Sends the ball off with the given velocity, in meters per second. */
   kick(velocity: Vec3): void {
+    this.body.setLinvel(velocity, true);
+  }
+
+  /** Steers the ball while a player runs with it. Call every physics step. */
+  carry(velocity: Vec3): void {
     this.body.setLinvel(velocity, true);
   }
 
@@ -147,6 +186,7 @@ export class Ball {
       // Multiply friction means the ball's own value is used as-is against the arena (friction 1).
       .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max)
       .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Multiply)
+      .setCollisionGroups(BALL_COLLISION_GROUPS)
       .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
     return this.physics.world.createCollider(description, this.body);
   }
