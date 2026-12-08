@@ -3,6 +3,8 @@ import { keeperSettings, playerSettings } from '../../content/settings/player';
 import { AiAction, type AiDecision, type AiPlayerInfo, type AiSnapshot } from '../../core/ai/AiTypes';
 import { PlayerBrain } from '../../core/ai/PlayerBrain';
 import { attackDirectionOf } from '../../core/match/MatchFlow';
+import { ZERO, type Vec3 } from '../../core/math/Vec3';
+import { ShotCharge } from '../../core/players/ShotCharge';
 import type { SettingsStore } from '../../core/settings/Settings';
 import type { Ball } from '../ball/Ball';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
@@ -34,6 +36,12 @@ export class AiController {
   private timeToNextDecision = 0;
   private isPaused = false;
 
+  /** A shot the computer is charging, by the same rules as a person holding the button. */
+  private readonly charge: ShotCharge;
+  private chargeStarts = false;
+  private chargeTarget = 0;
+  private chargeAim: Vec3 = ZERO;
+
   constructor(
     settings: SettingsStore,
     physics: PhysicsWorld,
@@ -47,6 +55,7 @@ export class AiController {
     this.match = match;
     this.player = player;
     this.brain = new PlayerBrain(seed);
+    this.charge = new ShotCharge(this.feel.shotChargeTime);
     physics.beforeStep.subscribe((deltaTime) => this.step(deltaTime));
   }
 
@@ -58,6 +67,7 @@ export class AiController {
   set paused(value: boolean) {
     this.isPaused = value;
     this.timeToNextDecision = 0;
+    this.cancelCharge();
   }
 
   private step(deltaTime: number): void {
@@ -69,8 +79,11 @@ export class AiController {
       this.player.setMove({ x: 0, y: 0, z: 0 });
       this.player.setSprint(false);
       this.timeToNextDecision = 0;
+      this.cancelCharge();
       return;
     }
+
+    this.updateCharge(deltaTime);
 
     this.timeToNextDecision -= deltaTime;
     if (this.timeToNextDecision > 0) {
@@ -86,6 +99,30 @@ export class AiController {
         keeperStandReach: this.feel.controlRadius * 0.8,
       }),
     );
+  }
+
+  /** Holds the shot button until the charge has reached what the brain asked for, then lets go. */
+  private updateCharge(deltaTime: number): void {
+    if (!this.chargeStarts && !this.charge.charging) {
+      return;
+    }
+
+    this.charge.chargeTime = this.feel.shotChargeTime;
+    const power = this.charge.update(
+      deltaTime,
+      this.chargeStarts,
+      this.charge.level < this.chargeTarget,
+      this.player.hasBall && this.player.canAct,
+    );
+    this.chargeStarts = false;
+    if (power !== undefined) {
+      this.player.shoot(this.chargeAim, power);
+    }
+  }
+
+  private cancelCharge(): void {
+    this.charge.cancel();
+    this.chargeStarts = false;
   }
 
   private snapshot(): AiSnapshot {
@@ -110,11 +147,23 @@ export class AiController {
 
     switch (decision.action) {
       case AiAction.Pass:
+        this.cancelCharge();
         this.player.pass(decision.aim);
         break;
-      case AiAction.Shoot:
-        this.player.shoot(decision.aim);
+      case AiAction.Shoot: {
+        const power = decision.power ?? 0;
+        if (this.charge.charging || this.chargeStarts) {
+          // Already charging: keep going, but aim where the brain wants now.
+          this.chargeAim = decision.aim;
+        } else if (power > 0) {
+          this.chargeStarts = true;
+          this.chargeTarget = power;
+          this.chargeAim = decision.aim;
+        } else {
+          this.player.shoot(decision.aim);
+        }
         break;
+      }
       case AiAction.Tackle:
         this.player.setMove(decision.aim);
         this.player.tackle();
@@ -123,6 +172,12 @@ export class AiController {
         this.player.setMove(decision.aim);
         this.player.dive();
         break;
+    }
+
+    // A charging player plants their feet, so the shot goes off from where the brain chose it.
+    if (this.chargeStarts || this.charge.charging) {
+      this.player.setMove(ZERO);
+      this.player.setSprint(false);
     }
   }
 }

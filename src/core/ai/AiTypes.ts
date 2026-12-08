@@ -60,6 +60,11 @@ export interface AiDecision {
   readonly action: AiAction;
   /** Direction along the ground for a pass, shot, tackle or dive. */
   readonly aim: Vec3;
+  /**
+   * How hard a shot is, from 0 (a quick tap) to 1 (fully charged). Anything above 0 means the
+   * player holds the ball while the shot charges, just like a person holding the button.
+   */
+  readonly power?: number;
 }
 
 /** The decision to stand still and do nothing. */
@@ -74,6 +79,11 @@ export const NO_DECISION: AiDecision = Object.freeze({
 export interface AiTuning {
   /** Shoots when closer to the goal than this. */
   readonly shootDistance: number;
+  /**
+   * How often a shot is charged, 0 (never) to 1 (always). A charged shot gets harder
+   * the farther from the goal it is taken, up to full power at the shooting distance.
+   */
+  readonly shotChargeChance: number;
   /** How much of the goal's width shots are spread over, 0 to 1. */
   readonly shotSpread: number;
   /** Looks for a pass when an opponent is closer than this. */

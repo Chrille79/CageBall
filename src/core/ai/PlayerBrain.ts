@@ -96,7 +96,13 @@ export class PlayerBrain {
     if (length(toGoal) <= tuning.shootDistance) {
       const offset = (this.random.next() * 2 - 1) * snapshot.goalWidth * 0.5 * tuning.shotSpread;
       const aim = flatDirection(sub(add(goal, vec3(0, 0, offset)), self.position));
-      return { move: flatDirection(toGoal), sprint: true, action: AiAction.Shoot, aim };
+      // Close in, a quick shot is enough. From farther out a charged one has a better chance.
+      const charged =
+        tuning.shotChargeChance > 0 && this.random.next() < tuning.shotChargeChance;
+      const power = charged
+        ? Math.min(1, length(toGoal) / Math.max(tuning.shootDistance, 0.001))
+        : 0;
+      return { move: flatDirection(toGoal), sprint: true, action: AiAction.Shoot, aim, power };
     }
 
     const nearest = nearestOf(snapshot.opponents, self.position);

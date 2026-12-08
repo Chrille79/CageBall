@@ -11,6 +11,7 @@ import { PlayerBrain } from './PlayerBrain';
 
 const tuning: AiTuning = {
   shootDistance: 10,
+  shotChargeChance: 0,
   shotSpread: 0.7,
   pressureDistance: 4,
   passMinDistance: 3,
@@ -73,6 +74,43 @@ describe('PlayerBrain', () => {
 
     expect(decision.action).toBe(AiAction.Shoot);
     expect(decision.aim.x).toBeGreaterThan(0.5);
+  });
+
+  it('shoots with a quick tap when it never charges', () => {
+    const decision = decide(0, [at(14, 0, withBall)], [at(-10, 0)]);
+
+    expect(decision.power ?? 0).toBe(0);
+  });
+
+  it('charges harder the farther from the goal it shoots', () => {
+    const charging = { ...tuning, shotChargeChance: 1 };
+    const shootFrom = (x: number) =>
+      new PlayerBrain(1).decide(snapshot(0, [at(x, 0, withBall)], [at(-10, 0)], vec3(x, 0, 0)), charging);
+
+    // The goal is at x = 20 and shots are taken from 10 meters out.
+    const near = shootFrom(17);
+    const far = shootFrom(11);
+    const edge = shootFrom(10);
+
+    expect(near.action).toBe(AiAction.Shoot);
+    expect(near.power).toBeCloseTo(0.3, 5);
+    expect(far.power).toBeCloseTo(0.9, 5);
+    expect(edge.power).toBeCloseTo(1, 5);
+  });
+
+  it('charges about as often as the setting says', () => {
+    const brain = new PlayerBrain(7);
+    const custom = { ...tuning, shotChargeChance: 0.6 };
+    const view = snapshot(0, [at(14, 0, withBall)], [at(-10, 0)], vec3(14, 0, 0));
+    let charged = 0;
+    for (let i = 0; i < 1000; i++) {
+      if ((brain.decide(view, custom).power ?? 0) > 0) {
+        charged++;
+      }
+    }
+
+    expect(charged).toBeGreaterThan(540);
+    expect(charged).toBeLessThan(660);
   });
 
   it('runs at the goal with the ball far from it and no pressure', () => {

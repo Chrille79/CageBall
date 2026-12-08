@@ -48,6 +48,14 @@ export const aiSettings = defineSettings('ai', 'Datorspelare', {
     default: 11,
     step: 0.5,
   },
+  shotChargeChance: {
+    label: 'Datorn laddar skott',
+    description:
+      'Hur ofta datorn håller in skottet för ett hårdare skott. 0 = aldrig, 1 = alltid. Ju längre från mål, desto hårdare laddar den. Medan den laddar står den still med bollen och kan bli tacklad.',
+    min: 0,
+    max: 1,
+    default: 0.6,
+  },
   shotSpread: {
     label: 'Spridning på skotten',
     description:
