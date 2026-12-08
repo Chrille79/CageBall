@@ -47,6 +47,8 @@ Teknikvalet är avstämt med användaren och låst.
 
 Kommandon: `npm run dev` startar spelet lokalt, `npm test` kör testerna, `npm run build` typkontrollerar och bygger till `dist/`.
 
+Publicering: varje push till `main` på GitHub (`Chrille79/CageBall`) kör testerna, bygger och lägger ut spelet på https://chrille79.github.io/CageBall/ via `.github/workflows/publish.yml`.
+
 Core hålls rent på två sätt: `tsconfig.core.json` saknar webbläsarens typer, och `tests/architecture.test.ts` underkänner importer ut ur `src/core/`.
 
 Lägg inte till eller byt paket utan att fråga först.
