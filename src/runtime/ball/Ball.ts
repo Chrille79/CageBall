@@ -165,6 +165,15 @@ export class Ball {
     this.body.setLinvel(velocity, true);
   }
 
+  /** Takes speed off the ball. 0 stops it, 1 leaves it as it is. Used when the net catches it. */
+  slowDown(speedKept: number): void {
+    const velocity = this.body.linvel();
+    this.body.setLinvel(
+      { x: velocity.x * speedKept, y: velocity.y * speedKept, z: velocity.z * speedKept },
+      true,
+    );
+  }
+
   /** Steers the ball while a player runs with it. Call every physics step. */
   carry(velocity: Vec3): void {
     this.body.setLinvel(velocity, true);

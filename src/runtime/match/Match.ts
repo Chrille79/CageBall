@@ -1,0 +1,166 @@
+import { Group } from 'three/webgpu';
+import { arenaSettings } from '../../content/settings/arena';
+import { ballSettings } from '../../content/settings/ball';
+import { matchSettings } from '../../content/settings/match';
+import { aiSeed, fixture, type TeamDef } from '../../content/teams';
+import type { ArenaDimensions } from '../../core/arena/ArenaDimensions';
+import { goalAt } from '../../core/arena/ArenaLayout';
+import { formationPosition } from '../../core/match/Formation';
+import { attackDirectionOf, MatchFlow } from '../../core/match/MatchFlow';
+import type { SettingsStore } from '../../core/settings/Settings';
+import { Team } from '../../core/Team';
+import { readArenaDimensions } from '../arena/arenaDimensions';
+import type { Ball } from '../ball/Ball';
+import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import { AiController, type AiMatchView } from '../players/AiController';
+import type { CharacterAssets } from '../players/CharacterAssets';
+import { Player } from '../players/Player';
+import { PlayerCharacter } from '../players/PlayerCharacter';
+
+/**
+ * Puts both teams on the pitch from their formations. Every player gets a computer brain,
+ * and a person can take over one of them. The home team defends the goal at negative X
+ * and attacks towards positive X. It also feeds the match flow, which notices goals,
+ * keeps the score and calls for kickoffs.
+ */
+export class Match implements AiMatchView {
+  /** Goals, score and kickoffs. Subscribe to its events for sound and effects. */
+  readonly flow: MatchFlow;
+
+  /** Add this to the scene. It holds all the players. */
+  readonly group = new Group();
+
+  readonly ball: Ball;
+
+  /** Every player in the match, both teams. */
+  readonly players: readonly Player[];
+
+  private readonly rules;
+  private readonly ballFeel;
+  private readonly home: Player[] = [];
+  private readonly away: Player[] = [];
+  private readonly figures: PlayerCharacter[] = [];
+  private readonly computers = new Map<Player, AiController>();
+  private dimensions: ArenaDimensions;
+
+  constructor(
+    settings: SettingsStore,
+    physics: PhysicsWorld,
+    ball: Ball,
+    characters: CharacterAssets,
+  ) {
+    this.ball = ball;
+    this.rules = settings.values(matchSettings);
+    this.ballFeel = settings.values(ballSettings);
+    this.dimensions = readArenaDimensions(settings);
+    this.flow = new MatchFlow(this.rules.kickoffDelay);
+    this.group.name = 'Match';
+
+    const everyone: Player[] = [];
+    this.players = everyone;
+    const spawn = (team: Team, def: TeamDef, into: Player[]): void => {
+      def.formation.forEach((slot, index) => {
+        const player = new Player(settings, physics, ball, team, slot.role, everyone);
+        player.root.name = `${def.name} ${index + 1} ${slot.role}`;
+        into.push(player);
+        everyone.push(player);
+        this.group.add(player.root);
+        this.figures.push(new PlayerCharacter(characters, player, settings, def.color));
+        const seed = aiSeed + index + (team === Team.Home ? 0 : 1000);
+        this.computers.set(player, new AiController(settings, physics, this, player, seed));
+      });
+    };
+    spawn(Team.Home, fixture.home, this.home);
+    spawn(Team.Away, fixture.away, this.away);
+    this.placeFormations();
+
+    this.flow.goalScored.subscribe(() => {
+      // The net swallows most of the ball's speed, so a goal stays in the goal.
+      this.ball.slowDown(this.ballFeel.netSpeedKept);
+    });
+    this.flow.kickoff.subscribe(() => this.lineUp());
+
+    settings.changed.subscribe((change) => {
+      if (change.groupId === arenaSettings.id) {
+        this.dimensions = readArenaDimensions(settings);
+        this.placeFormations();
+      }
+    });
+    physics.beforeStep.subscribe((deltaTime) => this.step(deltaTime));
+  }
+
+  get pitchLength(): number {
+    return this.dimensions.length;
+  }
+
+  get pitchWidth(): number {
+    return this.dimensions.width;
+  }
+
+  get goalWidth(): number {
+    return this.dimensions.goalWidth;
+  }
+
+  teamOf(team: Team): TeamDef {
+    return team === Team.Home ? fixture.home : fixture.away;
+  }
+
+  playersOf(team: Team): readonly Player[] {
+    return team === Team.Home ? this.home : this.away;
+  }
+
+  opponentsOf(team: Team): readonly Player[] {
+    return team === Team.Home ? this.away : this.home;
+  }
+
+  /** Lets a person take over a player, or gives the player back to the computer. */
+  setComputerPaused(player: Player, paused: boolean): void {
+    const computer = this.computers.get(player);
+    if (computer) {
+      computer.paused = paused;
+    }
+  }
+
+  /** Call once per drawn frame, after the physics. */
+  updateVisuals(blend: number, frameTime: number): void {
+    for (const player of this.players) {
+      player.updateVisual(blend);
+    }
+    for (const figure of this.figures) {
+      figure.update(frameTime);
+    }
+  }
+
+  private step(deltaTime: number): void {
+    this.flow.kickoffDelay = this.rules.kickoffDelay;
+    const ball = this.ball.position;
+    this.flow.step(deltaTime, goalAt(this.dimensions, ball.x, ball.y, ball.z, this.ball.radius));
+  }
+
+  /** Works out where everyone stands in the formation for the arena's current size. */
+  private placeFormations(): void {
+    const place = (team: Team, def: TeamDef, players: readonly Player[]): void => {
+      players.forEach((player, index) => {
+        const slot = def.formation[index];
+        if (slot) {
+          player.homePosition = formationPosition(
+            slot,
+            attackDirectionOf(team),
+            this.dimensions.length,
+            this.dimensions.width,
+          );
+        }
+      });
+    };
+    place(Team.Home, fixture.home, this.home);
+    place(Team.Away, fixture.away, this.away);
+  }
+
+  /** Puts everyone back in the formation and the ball on the center spot. */
+  private lineUp(): void {
+    for (const player of this.players) {
+      player.teleport(player.homePosition, attackDirectionOf(player.team) * 90);
+    }
+    this.ball.place({ x: 0, y: this.ball.radius, z: 0 });
+  }
+}

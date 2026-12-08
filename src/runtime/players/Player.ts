@@ -3,6 +3,7 @@ import { Group } from 'three/webgpu';
 import { playerBody } from '../../content/characters';
 import { playerSettings } from '../../content/settings/player';
 import { deltaAngle } from '../../core/camera/CameraFraming';
+import type { PlayerRole } from '../../core/ai/AiTypes';
 import type { Vec3 } from '../../core/math/Vec3';
 import { PlayerLogic } from '../../core/players/PlayerLogic';
 import {
@@ -42,6 +43,12 @@ export class Player implements BallHolder {
 
   readonly team: Team;
 
+  /** The player's job in the team. Decides where the computer puts the player. */
+  readonly role: PlayerRole;
+
+  /** Where the player stands in the formation, measured from the center spot. */
+  homePosition: Vec3 = { x: 0, y: 0, z: 0 };
+
   /** Add this to the scene. The character model goes inside it. */
   readonly root = new Group();
 
@@ -71,11 +78,13 @@ export class Player implements BallHolder {
     physics: PhysicsWorld,
     ball: Ball,
     team: Team,
+    role: PlayerRole,
     everyone: readonly Player[],
   ) {
     this.feel = settings.values(playerSettings);
     this.ball = ball;
     this.team = team;
+    this.role = role;
     this.everyone = everyone;
     this.root.name = 'Player';
 

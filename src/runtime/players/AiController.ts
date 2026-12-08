@@ -1,0 +1,113 @@
+import { aiSettings } from '../../content/settings/match';
+import { AiAction, type AiDecision, type AiPlayerInfo, type AiSnapshot } from '../../core/ai/AiTypes';
+import { PlayerBrain } from '../../core/ai/PlayerBrain';
+import { attackDirectionOf } from '../../core/match/MatchFlow';
+import type { SettingsStore } from '../../core/settings/Settings';
+import type { Ball } from '../ball/Ball';
+import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import type { Player } from './Player';
+
+/** What the computer needs to know about the match to steer a player. */
+export interface AiMatchView {
+  readonly ball: Ball;
+  readonly pitchLength: number;
+  readonly pitchWidth: number;
+  readonly goalWidth: number;
+  playersOf(team: Player['team']): readonly Player[];
+  opponentsOf(team: Player['team']): readonly Player[];
+}
+
+/**
+ * Steers one player with the computer brain from Core.
+ * It rests while a person is steering the player.
+ */
+export class AiController {
+  private readonly tuning;
+  private readonly match: AiMatchView;
+  private readonly player: Player;
+  private readonly brain: PlayerBrain;
+  private timeToNextDecision = 0;
+  private isPaused = false;
+
+  constructor(
+    settings: SettingsStore,
+    physics: PhysicsWorld,
+    match: AiMatchView,
+    player: Player,
+    seed: number,
+  ) {
+    this.tuning = settings.values(aiSettings);
+    this.match = match;
+    this.player = player;
+    this.brain = new PlayerBrain(seed);
+    physics.beforeStep.subscribe((deltaTime) => this.step(deltaTime));
+  }
+
+  /** True while a person steers this player. The computer then keeps its hands off. */
+  get paused(): boolean {
+    return this.isPaused;
+  }
+
+  set paused(value: boolean) {
+    this.isPaused = value;
+    this.timeToNextDecision = 0;
+  }
+
+  private step(deltaTime: number): void {
+    if (this.isPaused) {
+      return;
+    }
+
+    this.timeToNextDecision -= deltaTime;
+    if (this.timeToNextDecision > 0) {
+      return;
+    }
+
+    this.timeToNextDecision = this.tuning.reactionTime;
+    this.apply(this.brain.decide(this.snapshot(), this.tuning));
+  }
+
+  private snapshot(): AiSnapshot {
+    const match = this.match;
+    const team = match.playersOf(this.player.team);
+    return {
+      ballPosition: match.ball.position,
+      ballVelocity: match.ball.velocity,
+      pitchLength: match.pitchLength,
+      pitchWidth: match.pitchWidth,
+      goalWidth: match.goalWidth,
+      attackDirection: attackDirectionOf(this.player.team),
+      teammates: team.map(describe),
+      selfIndex: Math.max(0, team.indexOf(this.player)),
+      opponents: match.opponentsOf(this.player.team).map(describe),
+    };
+  }
+
+  private apply(decision: AiDecision): void {
+    this.player.setMove(decision.move);
+    this.player.setSprint(decision.sprint);
+
+    switch (decision.action) {
+      case AiAction.Pass:
+        this.player.pass(decision.aim);
+        break;
+      case AiAction.Shoot:
+        this.player.shoot(decision.aim);
+        break;
+      case AiAction.Tackle:
+        this.player.setMove(decision.aim);
+        this.player.tackle();
+        break;
+    }
+  }
+}
+
+function describe(player: Player): AiPlayerInfo {
+  return {
+    position: player.position,
+    homePosition: player.homePosition,
+    role: player.role,
+    hasBall: player.hasBall,
+    canAct: player.canAct,
+  };
+}
