@@ -24,7 +24,7 @@ async function start(): Promise<void> {
   }
 
   const renderer = game.backend === 'webgpu' ? 'WebGPU' : 'WebGL (reservläge)';
-  status.textContent = `Mellanslag: sparka bollen · R: bollen till mitten · 1 och 2: byt kameravy · P: inställningar · ${renderer}`;
+  status.textContent = `Handkontroll: spak = spring · RT = sprint · A = pass · B = skott · X = tackling · Y = börja om  |  Tangentbord: WASD · Skift · J · K · L · R  |  1 och 2: kameravy · P: inställningar · ${renderer}`;
 }
 
 start().catch((error: unknown) => {

@@ -1,15 +1,15 @@
 import { Scene } from 'three/webgpu';
 import { allSettings } from '../content/settings';
 import { arenaSettings } from '../content/settings/arena';
-import { testKickSettings } from '../content/settings/ball';
 import {
   arenaLookSettings,
   energyFieldSettings,
   pictureSettings,
 } from '../content/settings/look';
+import { palette } from '../content/palette';
 import { ArenaDimensions } from '../core/arena/ArenaDimensions';
-import { SeededRandom } from '../core/math/SeededRandom';
 import { SettingsStore } from '../core/settings/Settings';
+import { Team } from '../core/Team';
 import { ArenaColliders } from './arena/ArenaColliders';
 import { ArenaVisuals } from './arena/ArenaVisuals';
 import { EnergyFieldEffects } from './arena/EnergyFieldEffects';
@@ -17,7 +17,12 @@ import { Ball } from './ball/Ball';
 import { MatchCamera } from './camera/MatchCamera';
 import { createRenderer, type RendererBackend } from './createRenderer';
 import { ButtonInput, GamepadButton } from './input/ButtonInput';
+import { PlayerInput } from './input/PlayerInput';
 import { PhysicsWorld } from './physics/PhysicsWorld';
+import { CharacterAssets } from './players/CharacterAssets';
+import { HumanController } from './players/HumanController';
+import { Player } from './players/Player';
+import { PlayerCharacter } from './players/PlayerCharacter';
 import { Lighting } from './scene/Lighting';
 import { NightSky } from './scene/NightSky';
 import { Picture } from './scene/Picture';
@@ -28,10 +33,20 @@ import { settingUniforms } from './settings/settingUniforms';
 /** A frame never counts as longer than this, so a pause or a hidden tab does not make things jump. */
 const MAX_FRAME_TIME = 0.1;
 
+/** How far from the center spot the steered player starts, in meters. */
+const PLAYER_START_DISTANCE = 4;
+
+/** How far from the center spot the standing opponent starts, in meters. */
+const OPPONENT_START_DISTANCE = 10;
+
 export interface GameHandle {
   readonly backend: RendererBackend;
   readonly settings: SettingsStore;
   readonly ball: Ball;
+  /** The player the person steers. */
+  readonly player: Player;
+  /** A player who only stands there, to have someone to tackle until there are teams. */
+  readonly opponent: Player;
   readonly camera: MatchCamera;
   readonly panel: SettingsPanel;
 }
@@ -42,9 +57,10 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   const storage = new SettingsStorage(settings);
   await storage.load();
 
-  const [{ renderer, backend }, physics] = await Promise.all([
+  const [{ renderer, backend }, physics, characters] = await Promise.all([
     createRenderer(canvas),
     PhysicsWorld.create(),
+    CharacterAssets.load(),
   ]);
   renderer.shadowMap.enabled = true;
 
@@ -59,6 +75,25 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   const lighting = new Lighting(settings);
   const picture = new Picture(settings, renderer, scene, camera.camera);
   scene.add(sky.mesh, lighting.group, visuals.group, ball.mesh);
+
+  // One player to steer and one who only stands there, until there are teams.
+  const players: Player[] = [];
+  const player = new Player(settings, physics, ball, Team.Home, players);
+  const opponent = new Player(settings, physics, ball, Team.Away, players);
+  players.push(player, opponent);
+  const figures = [
+    new PlayerCharacter(characters, player, settings, palette.teamHome),
+    new PlayerCharacter(characters, opponent, settings, palette.teamAway),
+  ];
+  scene.add(player.root, opponent.root);
+  const human = new HumanController(new PlayerInput(window, settings), camera.camera, player);
+
+  const kickOff = (): void => {
+    player.teleport({ x: -PLAYER_START_DISTANCE, y: 0, z: 0 }, 90);
+    opponent.teleport({ x: OPPONENT_START_DISTANCE, y: 0, z: 0 }, -90);
+    ball.place({ x: 0, y: ball.radius, z: 0 });
+  };
+  kickOff();
 
   // Effects listen to events. Nothing in the ball knows that the field lights up.
   ball.energyFieldHit.subscribe(({ info, point }) => fieldEffects.showHit(point, info.strength));
@@ -106,27 +141,8 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
 
   const panel = new SettingsPanel(overlay, settings, storage);
 
-  // Stand-ins until there are players: kick the ball and put it back on the center spot.
-  const testKick = settings.values(testKickSettings);
-  const random = new SeededRandom(1);
   const input = new ButtonInput(window);
-  input.bind({
-    keys: ['Space'],
-    buttons: [GamepadButton.A],
-    onPress: () => {
-      const angle = random.next() * Math.PI * 2;
-      ball.kick({
-        x: Math.cos(angle) * testKick.speed,
-        y: testKick.lift * testKick.speed,
-        z: Math.sin(angle) * testKick.speed,
-      });
-    },
-  });
-  input.bind({
-    keys: ['KeyR'],
-    buttons: [GamepadButton.Y],
-    onPress: () => ball.place({ x: 0, y: ball.radius, z: 0 }),
-  });
+  input.bind({ keys: ['KeyR'], buttons: [GamepadButton.Y], onPress: kickOff });
   input.bind({ keys: ['Digit1', 'Numpad1'], onPress: () => camera.showView(1) });
   input.bind({ keys: ['Digit2', 'Numpad2'], onPress: () => camera.showView(2) });
   input.bind({ buttons: [GamepadButton.View], onPress: () => camera.showNextView() });
@@ -150,14 +166,21 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
     elapsed += frameTime;
 
     input.update();
+    human.update();
     rebuildArena();
     const blend = physics.advance(frameTime);
     ball.updateVisual(blend);
+    for (const each of players) {
+      each.updateVisual(blend);
+    }
+    for (const figure of figures) {
+      figure.update(frameTime);
+    }
     fieldEffects.update(elapsed);
     camera.update(frameTime);
     sky.follow(camera.camera);
     picture.render();
   });
 
-  return { backend, settings, ball, camera, panel };
+  return { backend, settings, ball, player, opponent, camera, panel };
 }
