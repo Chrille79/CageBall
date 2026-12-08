@@ -1,5 +1,4 @@
-import { createRenderer } from './runtime/createRenderer';
-import { createStartupScene } from './runtime/startupScene';
+import { startGame } from './runtime/Game';
 
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -10,27 +9,22 @@ function requireElement<T extends Element>(selector: string): T {
 async function start(): Promise<void> {
   const canvas = requireElement<HTMLCanvasElement>('#game');
   const status = requireElement<HTMLElement>('#status');
+  const settingsButton = requireElement<HTMLButtonElement>('#open-settings');
 
-  const { renderer, backend } = await createRenderer(canvas);
-  const { scene, camera } = createStartupScene();
-
-  const resize = (): void => {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-  };
-  window.addEventListener('resize', resize);
-  resize();
-
-  status.textContent =
-    backend === 'webgpu' ? 'CageBall – ritar med WebGPU' : 'CageBall – ritar med WebGL (reservläge)';
-
-  await renderer.setAnimationLoop(() => {
-    renderer.render(scene, camera);
+  const game = await startGame(canvas, document.body);
+  settingsButton.addEventListener('click', () => {
+    game.panel.toggle();
+    settingsButton.blur();
   });
+  settingsButton.hidden = false;
+
+  // Handy while developing: lets you poke at the game from the browser console.
+  if (import.meta.env.DEV) {
+    Object.assign(window, { cageball: game });
+  }
+
+  const renderer = game.backend === 'webgpu' ? 'WebGPU' : 'WebGL (reservläge)';
+  status.textContent = `Mellanslag: sparka bollen · R: bollen till mitten · 1 och 2: byt kameravy · P: inställningar · ${renderer}`;
 }
 
 start().catch((error: unknown) => {

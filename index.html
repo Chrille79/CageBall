@@ -25,11 +25,25 @@
         margin: 0;
         font: 13px/1.4 system-ui, sans-serif;
         color: #9fb4d8;
+        text-shadow: 0 1px 2px #000;
+      }
+      #open-settings {
+        position: fixed;
+        top: 10px;
+        left: 12px;
+        padding: 4px 10px;
+        color: #dbe6f7;
+        background: rgb(8 12 24 / 0.8);
+        border: 1px solid #2c3d61;
+        border-radius: 6px;
+        font: 13px/1.4 system-ui, sans-serif;
+        cursor: pointer;
       }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
+    <button id="open-settings" type="button" hidden>Inställningar</button>
     <p id="status">Startar…</p>
     <script type="module" src="/src/main.ts"></script>
   </body>

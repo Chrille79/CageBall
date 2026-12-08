@@ -5,8 +5,8 @@ export default defineConfig({
   base: './',
   build: {
     target: 'es2022',
-    // Three.js alone is larger than Vite's default 500 kB warning limit.
-    chunkSizeWarningLimit: 1500,
+    // Three.js and the Rapier physics engine together are far above Vite's default 500 kB limit.
+    chunkSizeWarningLimit: 6000,
   },
   test: {
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],

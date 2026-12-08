@@ -12,7 +12,9 @@ export interface RendererHandle {
  * browser has it and falls back to WebGL 2 on its own otherwise.
  */
 export async function createRenderer(canvas: HTMLCanvasElement): Promise<RendererHandle> {
-  const renderer = new WebGPURenderer({ canvas, antialias: true });
+  // Add ?webgl to the address to try the fallback in a browser that has WebGPU.
+  const forceWebGL = new URLSearchParams(window.location.search).has('webgl');
+  const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL });
   await renderer.init();
 
   const backend: RendererBackend =
