@@ -15,6 +15,9 @@ import type { HumanController } from './HumanController';
 const STEPS_AROUND = 64;
 const DEGREES_TO_RADIANS = Math.PI / 180;
 
+/** The settings that change the ring's shape, so that it has to be built again. */
+const SHAPE_KEYS = new Set(['radius', 'thickness', 'gaps', 'gapSize']);
+
 /**
  * A glowing ring on the grass around the player a person is steering, so you always see who you are.
  */
@@ -24,18 +27,30 @@ export class ControlMarker {
 
   private readonly look;
   private readonly controller: HumanController;
+  private popTimeLeft = 0;
 
   constructor(settings: SettingsStore, controller: HumanController, teamColor: Rgb) {
     this.look = settings.values(markerSettings);
     this.controller = controller;
 
-    const material = new MeshBasicNodeMaterial({ side: DoubleSide, depthWrite: false });
+    // Drawn with the see-through things, after the grass. Otherwise the grass, which lies
+    // at almost the same height, can be drawn on top of the ring and hide it.
+    const material = new MeshBasicNodeMaterial({
+      side: DoubleSide,
+      transparent: true,
+      depthWrite: false,
+    });
     material.colorNode = color(glowColor(teamColor)).mul(settingUniforms(settings, markerSettings).glow);
     this.mesh = new Mesh(this.buildRing(), material);
     this.mesh.name = 'Control Ring';
 
+    // The ring starts large and shrinks onto the new player, so a switch is easy to see.
+    controller.playerChanged.subscribe(() => {
+      this.popTimeLeft = this.look.popTime;
+    });
+
     settings.changed.subscribe((change) => {
-      if (change.groupId === markerSettings.id && change.key !== 'glow') {
+      if (change.groupId === markerSettings.id && SHAPE_KEYS.has(change.key)) {
         this.mesh.geometry.dispose();
         this.mesh.geometry = this.buildRing();
       }
@@ -47,6 +62,10 @@ export class ControlMarker {
     const position = this.controller.player.root.position;
     this.mesh.position.set(position.x, this.look.height, position.z);
     this.mesh.rotation.y += this.look.spinSpeed * DEGREES_TO_RADIANS * deltaTime;
+
+    this.popTimeLeft = Math.max(0, this.popTimeLeft - deltaTime);
+    const left = this.look.popTime > 0 ? this.popTimeLeft / this.look.popTime : 0;
+    this.mesh.scale.setScalar(1 + (this.look.popSize - 1) * left * left);
   }
 
   /** Builds the flat ring, as one arc for every stretch between two openings. */

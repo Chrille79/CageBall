@@ -122,7 +122,7 @@ export const markerSettings = defineSettings('marker', 'Ringen runt din spelare'
       'Hur tjock ringens linje är, i meter. Samma värde som storleken ger en fylld cirkel.',
     min: 0.01,
     max: 1,
-    default: 0.1,
+    default: 0.16,
   },
   gaps: {
     label: 'Öppningar',
@@ -162,8 +162,24 @@ export const markerSettings = defineSettings('marker', 'Ringen runt din spelare'
     description: 'Hur starkt ringen lyser. Över 1 börjar den glöda.',
     min: 0.2,
     max: 4,
-    default: 1.5,
+    default: 2,
     step: 0.05,
+  },
+  popSize: {
+    label: 'Storlek vid byte',
+    description:
+      'Hur många gånger större ringen är precis när du byter spelare. Den krymper sedan in mot spelaren, så att du ser vem du blev. 1 = ingen effekt.',
+    min: 1,
+    max: 8,
+    default: 4,
+    step: 0.1,
+  },
+  popTime: {
+    label: 'Tid för byteseffekten',
+    description: 'Hur länge ringen krymper in mot spelaren efter ett byte, i sekunder.',
+    min: 0,
+    max: 1.5,
+    default: 0.35,
   },
 });
 
