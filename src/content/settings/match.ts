@@ -2,6 +2,23 @@ import { defineSettings } from '../../core/settings/Settings';
 
 /** The rules of a match that are worth tuning. */
 export const matchSettings = defineSettings('match', 'Match', {
+  matchLength: {
+    label: 'Matchlängd',
+    description:
+      'Hur lång en hel match är, i minuter. Matchen delas i två lika långa halvlekar. Klockan står still medan ett mål firas.',
+    min: 0.5,
+    max: 20,
+    default: 4,
+    step: 0.5,
+  },
+  halfTimePause: {
+    label: 'Halvtidspaus',
+    description: 'Hur lång pausen mellan halvlekarna är, i sekunder.',
+    min: 0,
+    max: 15,
+    default: 3,
+    step: 0.5,
+  },
   kickoffDelay: {
     label: 'Paus efter mål',
     description:

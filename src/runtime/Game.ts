@@ -8,6 +8,7 @@ import {
   pictureSettings,
 } from '../content/settings/look';
 import { SettingsStore } from '../core/settings/Settings';
+import { MatchPhase } from '../core/match/MatchFlow';
 import { Team } from '../core/Team';
 import { ArenaColliders } from './arena/ArenaColliders';
 import { readArenaDimensions } from './arena/arenaDimensions';
@@ -81,7 +82,7 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   const marker = new ControlMarker(settings, human, fixture.home.color);
   const hud = new MatchHud(overlay, settings, match, human, camera.camera);
   scene.add(match.group, marker.mesh);
-  match.flow.startKickoff();
+  match.flow.restart();
 
   // Effects listen to events. Nothing in the ball knows that the field lights up.
   ball.energyFieldHit.subscribe(({ info, point }) => fieldEffects.showHit(point, info.strength));
@@ -122,7 +123,8 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   input.bind({
     keys: ['KeyR'],
     buttons: [GamepadButton.Y],
-    onPress: () => match.flow.startKickoff(),
+    // During a match this is a new kickoff, after the final whistle a whole new match.
+    onPress: () => (match.flow.phase === MatchPhase.Finished ? match.flow.restart() : match.flow.startKickoff()),
   });
   input.bind({ keys: ['Digit1', 'Numpad1'], onPress: () => camera.showView(1) });
   input.bind({ keys: ['Digit2', 'Numpad2'], onPress: () => camera.showView(2) });

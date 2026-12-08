@@ -1,7 +1,8 @@
 import { Vector3, type PerspectiveCamera } from 'three/webgpu';
 import type { Rgb } from '../../content/palette';
 import { pointerSettings } from '../../content/settings/match';
-import { goalText } from '../../content/teams';
+import { matchTexts } from '../../content/texts';
+import { formatClock } from '../../core/hud/Clock';
 import { placeOffscreenArrow } from '../../core/hud/OffscreenArrow';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { Team } from '../../core/Team';
@@ -13,8 +14,8 @@ const cssColor = (rgb: Rgb): string =>
   `rgb(${rgb.map((part) => Math.round(Math.min(1, part) * 255)).join(' ')})`;
 
 /**
- * What is drawn on top of the game: the score, the goal text and the arrow that points
- * at your player when it is outside the picture. A simple stand-in until there is a real HUD.
+ * What is drawn on top of the game: the score, the clock, the big texts for goal, half time
+ * and final whistle, and the arrow that points at your player when it is outside the picture. A simple stand-in until there is a real HUD.
  */
 export class MatchHud {
   private readonly pointer;
@@ -22,7 +23,11 @@ export class MatchHud {
   private readonly controller: HumanController;
   private readonly camera: PerspectiveCamera;
   private readonly score: HTMLElement;
-  private readonly goal: HTMLElement;
+  private readonly clock: HTMLElement;
+  private readonly banner: HTMLElement;
+  private readonly bannerTitle: HTMLElement;
+  private readonly bannerLine: HTMLElement;
+  private shownClock = '';
   private readonly arrow: HTMLElement;
   private readonly point = new Vector3();
 
@@ -51,33 +56,54 @@ export class MatchHud {
     const awayName = document.createElement('span');
     awayName.textContent = away.name;
     awayName.style.color = cssColor(away.color);
-    scoreboard.append(homeName, this.score, awayName);
+    const names = document.createElement('div');
+    names.className = 'match-hud__names';
+    names.append(homeName, this.score, awayName);
+    this.clock = document.createElement('div');
+    this.clock.className = 'match-hud__clock';
+    scoreboard.append(names, this.clock);
 
-    this.goal = document.createElement('div');
-    this.goal.className = 'match-hud__goal';
-    this.goal.textContent = goalText;
-    this.goal.hidden = true;
+    this.banner = document.createElement('div');
+    this.banner.className = 'match-hud__banner';
+    this.bannerTitle = document.createElement('div');
+    this.bannerTitle.className = 'match-hud__banner-title';
+    this.bannerLine = document.createElement('div');
+    this.bannerLine.className = 'match-hud__banner-line';
+    this.banner.append(this.bannerTitle, this.bannerLine);
+    this.banner.hidden = true;
 
     this.arrow = document.createElement('div');
     this.arrow.className = 'match-hud__arrow';
     this.arrow.style.background = cssColor(match.teamOf(controller.team).color);
     this.arrow.hidden = true;
 
-    overlay.append(scoreboard, this.goal, this.arrow);
+    overlay.append(scoreboard, this.banner, this.arrow);
 
     this.showScore();
     match.flow.goalScored.subscribe((team) => {
       this.showScore();
-      this.goal.style.color = cssColor(match.teamOf(team).color);
-      this.goal.hidden = false;
+      this.showBanner(matchTexts.goal, '', cssColor(match.teamOf(team).color));
+    });
+    match.flow.halfTime.subscribe(() => this.showBanner(matchTexts.halfTime, '', '#fff'));
+    match.flow.fullTime.subscribe((winner) => {
+      const result =
+        winner === undefined
+          ? matchTexts.draw
+          : matchTexts.winner.replace('{team}', match.teamOf(winner).name);
+      const color = winner === undefined ? '#fff' : cssColor(match.teamOf(winner).color);
+      this.showBanner(matchTexts.fullTime, `${result}
+${matchTexts.playAgain}`, color);
     });
     match.flow.kickoff.subscribe(() => {
-      this.goal.hidden = true;
+      this.showScore();
+      this.banner.hidden = true;
     });
   }
 
   /** Call once per drawn frame, after the camera has moved. `time` is seconds since the game started. */
   update(time: number): void {
+    this.showClock();
+
     const pointer = this.pointer;
     const camera = this.camera;
     const player = this.controller.player.root.position;
@@ -105,6 +131,23 @@ export class MatchHud {
     style.height = `${pointer.size * pulse * 100}vh`;
     // The placement counts angles counter-clockwise, the browser clockwise.
     style.transform = `translate(-50%, -50%) rotate(${-placement.angle}deg)`;
+  }
+
+  private showBanner(title: string, line: string, color: string): void {
+    this.bannerTitle.textContent = title;
+    this.bannerTitle.style.color = color;
+    this.bannerLine.textContent = line;
+    this.banner.hidden = false;
+  }
+
+  private showClock(): void {
+    const flow = this.match.flow;
+    const half = flow.half === 1 ? matchTexts.firstHalf : matchTexts.secondHalf;
+    const text = `${half} · ${formatClock(flow.timeLeft)}`;
+    if (text !== this.shownClock) {
+      this.shownClock = text;
+      this.clock.textContent = text;
+    }
   }
 
   private showScore(): void {

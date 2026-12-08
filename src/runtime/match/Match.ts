@@ -6,7 +6,7 @@ import { aiSeed, fixture, type TeamDef } from '../../content/teams';
 import type { ArenaDimensions } from '../../core/arena/ArenaDimensions';
 import { goalAt } from '../../core/arena/ArenaLayout';
 import { formationPosition } from '../../core/match/Formation';
-import { attackDirectionOf, MatchFlow } from '../../core/match/MatchFlow';
+import { attackDirectionOf, MatchFlow, type MatchTimings } from '../../core/match/MatchFlow';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { Team } from '../../core/Team';
 import { readArenaDimensions } from '../arena/arenaDimensions';
@@ -53,7 +53,7 @@ export class Match implements AiMatchView {
     this.rules = settings.values(matchSettings);
     this.ballFeel = settings.values(ballSettings);
     this.dimensions = readArenaDimensions(settings);
-    this.flow = new MatchFlow(this.rules.kickoffDelay);
+    this.flow = new MatchFlow(this.timings());
     this.group.name = 'Match';
 
     const everyone: Player[] = [];
@@ -87,6 +87,11 @@ export class Match implements AiMatchView {
       }
     });
     physics.beforeStep.subscribe((deltaTime) => this.step(deltaTime));
+  }
+
+  /** False before the match, at half time and after the final whistle. Everyone then stands still. */
+  get inPlay(): boolean {
+    return this.flow.isRunning;
   }
 
   get pitchLength(): number {
@@ -132,9 +137,17 @@ export class Match implements AiMatchView {
   }
 
   private step(deltaTime: number): void {
-    this.flow.kickoffDelay = this.rules.kickoffDelay;
+    this.flow.timings = this.timings();
     const ball = this.ball.position;
     this.flow.step(deltaTime, goalAt(this.dimensions, ball.x, ball.y, ball.z, this.ball.radius));
+  }
+
+  private timings(): MatchTimings {
+    return {
+      kickoffDelay: this.rules.kickoffDelay,
+      halfLength: (this.rules.matchLength * 60) / 2,
+      halfTimePause: this.rules.halfTimePause,
+    };
   }
 
   /** Works out where everyone stands in the formation for the arena's current size. */

@@ -68,6 +68,11 @@ export class HumanController {
   /** Call once per drawn frame, before the physics. `deltaTime` is the frame's length in seconds. */
   update(deltaTime: number): void {
     const commands = this.input.read();
+    if (!this.match.inPlay) {
+      this.current.setMove({ x: 0, y: 0, z: 0 });
+      this.current.setSprint(false);
+      return;
+    }
 
     this.passWaitLeft -= deltaTime;
     if (this.passWaitLeft <= 0 || this.match.ball.holder) {

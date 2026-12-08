@@ -13,9 +13,35 @@ export function opponentOf(team: Team): Team {
   return team === Team.Home ? Team.Away : Team.Home;
 }
 
+/** Where in a match we are. */
+export const MatchPhase = {
+  /** Before the first kickoff, for example while people pick teams. */
+  Waiting: 'waiting',
+  Playing: 'playing',
+  /** From a goal until the next kickoff. */
+  Celebrating: 'celebrating',
+  /** The pause between the two halves. */
+  HalfTime: 'halfTime',
+  /** After the final whistle. */
+  Finished: 'finished',
+} as const;
+
+export type MatchPhase = (typeof MatchPhase)[keyof typeof MatchPhase];
+
+/** The numbers that shape a match. All of them are in seconds and can be changed while the game runs. */
+export interface MatchTimings {
+  /** From a goal until the next kickoff. */
+  kickoffDelay: number;
+  /** How long one half is. A match has two. */
+  halfLength: number;
+  /** The pause between the halves. */
+  halfTimePause: number;
+}
+
 /**
- * The flow of a match: notices goals, keeps the score, and after a pause for cheering
- * calls for a new kickoff. Knows nothing about players or physics.
+ * The flow of a match: runs the clock over two halves, notices goals, keeps the score and
+ * calls for kickoffs. The clock stands still while a goal is celebrated.
+ * Knows nothing about players or physics.
  */
 export class MatchFlow {
   /** The goals so far. */
@@ -27,48 +53,134 @@ export class MatchFlow {
   /** Raised when everyone should line up and the ball go to the center spot. */
   readonly kickoff = new Signal<void>();
 
-  /** Seconds from a goal until the next kickoff. Can be changed while the game runs. */
-  kickoffDelay: number;
+  /** Raised when the first half is over. */
+  readonly halfTime = new Signal<void>();
 
-  private timeToKickoff = 0;
-  private celebrating = false;
+  /** Raised at the final whistle. The value is the winner, or nothing when the match is a draw. */
+  readonly fullTime = new Signal<Team | undefined>();
 
-  constructor(kickoffDelay: number) {
-    this.kickoffDelay = kickoffDelay;
+  timings: MatchTimings;
+
+  private currentPhase: MatchPhase = MatchPhase.Waiting;
+  private currentHalf: 1 | 2 = 1;
+  private playedInHalf = 0;
+  private pauseLeft = 0;
+
+  constructor(timings: MatchTimings) {
+    this.timings = { ...timings };
+  }
+
+  get phase(): MatchPhase {
+    return this.currentPhase;
+  }
+
+  /** Which half is being played, 1 or 2. */
+  get half(): 1 | 2 {
+    return this.currentHalf;
+  }
+
+  /** Seconds left of the half that is being played. */
+  get timeLeft(): number {
+    return Math.max(0, this.timings.halfLength - this.playedInHalf);
   }
 
   /** True from a goal until the next kickoff. */
   get isCelebrating(): boolean {
-    return this.celebrating;
+    return this.currentPhase === MatchPhase.Celebrating;
+  }
+
+  /** True while the ball is in play, also during the cheering after a goal. */
+  get isRunning(): boolean {
+    return (
+      this.currentPhase === MatchPhase.Playing || this.currentPhase === MatchPhase.Celebrating
+    );
+  }
+
+  /** The team that is ahead, or nothing when the score is level. */
+  get leader(): Team | undefined {
+    if (this.score.home === this.score.away) {
+      return undefined;
+    }
+    return this.score.home > this.score.away ? Team.Home : Team.Away;
   }
 
   /**
    * Moves the match forward. Call once per physics step and tell which goal the ball is in, if any.
    */
   step(deltaTime: number, ballIn: GoalSide): void {
-    if (this.celebrating) {
-      this.timeToKickoff -= deltaTime;
-      if (this.timeToKickoff <= 0) {
-        this.startKickoff();
-      }
+    switch (this.currentPhase) {
+      case MatchPhase.Waiting:
+      case MatchPhase.Finished:
+        return;
+
+      case MatchPhase.Celebrating:
+        this.pauseLeft -= deltaTime;
+        if (this.pauseLeft <= 0) {
+          this.play();
+        }
+        return;
+
+      case MatchPhase.HalfTime:
+        this.pauseLeft -= deltaTime;
+        if (this.pauseLeft <= 0) {
+          this.startSecondHalf();
+        }
+        return;
+    }
+
+    if (ballIn !== GoalSide.None) {
+      // The home team attacks the east goal, so a ball in there is a home goal.
+      const scorer = ballIn === GoalSide.East ? Team.Home : Team.Away;
+      this.currentPhase = MatchPhase.Celebrating;
+      this.pauseLeft = this.timings.kickoffDelay;
+      this.score.addGoal(scorer);
+      this.goalScored.emit(scorer);
       return;
     }
 
-    if (ballIn === GoalSide.None) {
+    this.playedInHalf += deltaTime;
+    if (this.playedInHalf < this.timings.halfLength) {
       return;
     }
 
-    // The home team attacks the east goal, so a ball in there is a home goal.
-    const scorer = ballIn === GoalSide.East ? Team.Home : Team.Away;
-    this.celebrating = true;
-    this.timeToKickoff = this.kickoffDelay;
-    this.score.addGoal(scorer);
-    this.goalScored.emit(scorer);
+    if (this.currentHalf === 1) {
+      this.currentPhase = MatchPhase.HalfTime;
+      this.pauseLeft = this.timings.halfTimePause;
+      this.halfTime.emit();
+    } else {
+      this.currentPhase = MatchPhase.Finished;
+      this.fullTime.emit(this.leader);
+    }
   }
 
-  /** Calls for a kickoff right away, for example when the match begins. */
+  /** Starts a new match from 0–0 with a kickoff. */
+  restart(): void {
+    this.score.reset();
+    this.currentHalf = 1;
+    this.playedInHalf = 0;
+    this.play();
+  }
+
+  /**
+   * Calls for a kickoff right away, without touching the score or the clock.
+   * During half time it starts the second half. Does nothing when no match is going on.
+   */
   startKickoff(): void {
-    this.celebrating = false;
+    if (this.currentPhase === MatchPhase.HalfTime) {
+      this.startSecondHalf();
+    } else if (this.isRunning) {
+      this.play();
+    }
+  }
+
+  private startSecondHalf(): void {
+    this.currentHalf = 2;
+    this.playedInHalf = 0;
+    this.play();
+  }
+
+  private play(): void {
+    this.currentPhase = MatchPhase.Playing;
     this.kickoff.emit();
   }
 }

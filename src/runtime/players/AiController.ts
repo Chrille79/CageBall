@@ -10,6 +10,8 @@ import type { Player } from './Player';
 /** What the computer needs to know about the match to steer a player. */
 export interface AiMatchView {
   readonly ball: Ball;
+  /** False while the match stands still. */
+  readonly inPlay: boolean;
   readonly pitchLength: number;
   readonly pitchWidth: number;
   readonly goalWidth: number;
@@ -55,6 +57,13 @@ export class AiController {
 
   private step(deltaTime: number): void {
     if (this.isPaused) {
+      return;
+    }
+
+    if (!this.match.inPlay) {
+      this.player.setMove({ x: 0, y: 0, z: 0 });
+      this.player.setSprint(false);
+      this.timeToNextDecision = 0;
       return;
     }
 

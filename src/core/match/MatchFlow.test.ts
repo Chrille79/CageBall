@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { GoalSide } from '../arena/GoalSide';
 import { Team } from '../Team';
-import { attackDirectionOf, MatchFlow, opponentOf } from './MatchFlow';
+import { attackDirectionOf, MatchFlow, MatchPhase, opponentOf } from './MatchFlow';
+
+/** A match that has kicked off. Halves are 60 seconds unless told otherwise. */
+function started(kickoffDelay: number, halfLength = 60, halfTimePause = 3): MatchFlow {
+  const flow = new MatchFlow({ kickoffDelay, halfLength, halfTimePause });
+  flow.restart();
+  return flow;
+}
 
 describe('MatchFlow', () => {
   it('gives the home team a goal when the ball is in the east goal', () => {
-    const flow = new MatchFlow(2);
+    const flow = started(2);
     const scorers: Team[] = [];
     flow.goalScored.subscribe((team) => scorers.push(team));
 
@@ -17,13 +24,13 @@ describe('MatchFlow', () => {
   });
 
   it('gives the away team a goal when the ball is in the west goal', () => {
-    const flow = new MatchFlow(2);
+    const flow = started(2);
     flow.step(1 / 60, GoalSide.West);
     expect(flow.score.away).toBe(1);
   });
 
   it('counts a goal only once while the ball stays in the net', () => {
-    const flow = new MatchFlow(2);
+    const flow = started(2);
     for (let i = 0; i < 30; i++) {
       flow.step(1 / 60, GoalSide.East);
     }
@@ -32,7 +39,7 @@ describe('MatchFlow', () => {
   });
 
   it('kicks off again when the pause after a goal is over', () => {
-    const flow = new MatchFlow(0.5);
+    const flow = started(0.5);
     let kickoffs = 0;
     flow.kickoff.subscribe(() => kickoffs++);
 
@@ -46,7 +53,7 @@ describe('MatchFlow', () => {
   });
 
   it('can score again after the kickoff', () => {
-    const flow = new MatchFlow(0.1);
+    const flow = started(0.1);
     flow.step(0.1, GoalSide.East);
     flow.step(0.2, GoalSide.None);
     flow.step(0.1, GoalSide.West);
@@ -55,14 +62,14 @@ describe('MatchFlow', () => {
   });
 
   it('does nothing while the ball is in play', () => {
-    const flow = new MatchFlow(2);
+    const flow = started(2);
     flow.step(1, GoalSide.None);
     expect(flow.score.home + flow.score.away).toBe(0);
     expect(flow.isCelebrating).toBe(false);
   });
 
   it('can be told to kick off at once', () => {
-    const flow = new MatchFlow(5);
+    const flow = started(5);
     let kickoffs = 0;
     flow.kickoff.subscribe(() => kickoffs++);
     flow.step(0.1, GoalSide.East);
@@ -78,5 +85,105 @@ describe('MatchFlow', () => {
     expect(attackDirectionOf(Team.Away)).toBe(-1);
     expect(opponentOf(Team.Home)).toBe(Team.Away);
     expect(opponentOf(Team.Away)).toBe(Team.Home);
+  });
+
+  it('waits for the match to be started', () => {
+    const flow = new MatchFlow({ kickoffDelay: 2, halfLength: 60, halfTimePause: 3 });
+    flow.step(1, GoalSide.East);
+    expect(flow.phase).toBe(MatchPhase.Waiting);
+    expect(flow.score.home).toBe(0);
+    expect(flow.timeLeft).toBe(60);
+  });
+
+  it('counts the clock down while the ball is in play', () => {
+    const flow = started(2, 60);
+    flow.step(10, GoalSide.None);
+    expect(flow.timeLeft).toBeCloseTo(50);
+    expect(flow.half).toBe(1);
+  });
+
+  it('stops the clock while a goal is celebrated', () => {
+    const flow = started(2, 60);
+    flow.step(10, GoalSide.None);
+    flow.step(0.1, GoalSide.East);
+    flow.step(1, GoalSide.East);
+    expect(flow.timeLeft).toBeCloseTo(50);
+  });
+
+  it('pauses at half time and then kicks off the second half', () => {
+    const flow = started(2, 60, 3);
+    let halfTimes = 0;
+    let kickoffs = 0;
+    flow.halfTime.subscribe(() => halfTimes++);
+    flow.kickoff.subscribe(() => kickoffs++);
+
+    flow.step(60, GoalSide.None);
+    expect(halfTimes).toBe(1);
+    expect(flow.phase).toBe(MatchPhase.HalfTime);
+
+    // Nothing counts during the pause.
+    flow.step(1, GoalSide.East);
+    expect(flow.score.home).toBe(0);
+    expect(kickoffs).toBe(0);
+
+    flow.step(2.5, GoalSide.None);
+    expect(kickoffs).toBe(1);
+    expect(flow.phase).toBe(MatchPhase.Playing);
+    expect(flow.half).toBe(2);
+    expect(flow.timeLeft).toBe(60);
+  });
+
+  it('blows the final whistle after the second half and names the winner', () => {
+    const flow = started(0.1, 60, 1);
+    const winners: (Team | undefined)[] = [];
+    flow.fullTime.subscribe((winner) => winners.push(winner));
+
+    flow.step(0.1, GoalSide.West);
+    flow.step(0.2, GoalSide.None);
+    flow.step(60, GoalSide.None);
+    flow.step(1, GoalSide.None);
+    flow.step(60, GoalSide.None);
+
+    expect(winners).toEqual([Team.Away]);
+    expect(flow.phase).toBe(MatchPhase.Finished);
+
+    // The match is over: no more goals and no more kickoffs.
+    flow.step(1, GoalSide.East);
+    flow.startKickoff();
+    expect(flow.score.home).toBe(0);
+    expect(flow.phase).toBe(MatchPhase.Finished);
+  });
+
+  it('has no winner when the score is level', () => {
+    const flow = started(2, 10, 0);
+    let winner: Team | undefined = Team.Home;
+    flow.fullTime.subscribe((team) => (winner = team));
+    flow.step(10, GoalSide.None);
+    flow.step(0.1, GoalSide.None);
+    flow.step(10, GoalSide.None);
+    expect(winner).toBeUndefined();
+  });
+
+  it('starts over from 0-0 and the first half', () => {
+    const flow = started(0.1, 10, 0);
+    flow.step(0.1, GoalSide.East);
+    flow.step(0.2, GoalSide.None);
+    flow.step(10, GoalSide.None);
+    flow.step(0.1, GoalSide.None);
+    flow.step(10, GoalSide.None);
+
+    flow.restart();
+
+    expect(flow.phase).toBe(MatchPhase.Playing);
+    expect(flow.score.home).toBe(0);
+    expect(flow.half).toBe(1);
+    expect(flow.timeLeft).toBe(10);
+  });
+
+  it('follows a half length that is changed during the match', () => {
+    const flow = started(2, 60);
+    flow.step(10, GoalSide.None);
+    flow.timings.halfLength = 30;
+    expect(flow.timeLeft).toBeCloseTo(20);
   });
 });

@@ -34,8 +34,5 @@ export const fixture: { readonly home: TeamDef; readonly away: TeamDef } = {
   away: teams.tide,
 };
 
-/** The text shown in the middle of the screen after a goal. */
-export const goalText = 'MÅL!';
-
 /** Starting value for the computer's randomness. The same number gives the same choices every time. */
 export const aiSeed = 12345;
