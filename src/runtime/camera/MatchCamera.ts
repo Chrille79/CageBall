@@ -105,6 +105,7 @@ export class MatchCamera {
       this.target.position,
       this.target.velocity,
       this.arena.pitchLength,
+      this.camera.aspect,
     );
 
     const smoothTime = this.viewAt(this.view).followSmoothTime;

@@ -16,7 +16,8 @@ export type CameraViewKey =
   | 'depthFollow'
   | 'lookAhead'
   | 'endMargin'
-  | 'nearEndMargin';
+  | 'nearEndMargin'
+  | 'endReveal';
 
 const viewDefinitions: Record<CameraViewKey, Omit<NumberSettingDef, 'default'>> = {
   direction: {
@@ -103,6 +104,14 @@ const viewDefinitions: Record<CameraViewKey, Omit<NumberSettingDef, 'default'>> 
     max: 30,
     step: 0.5,
   },
+  endReveal: {
+    label: 'Visa bakom mållinjen',
+    description:
+      'Gäller från långsidan: hur långt bakom mållinjen bilden ska nå när bollen är vid målet, i meter. På en smal skärm följer kameran då bollen längre, så att målet alltid syns.',
+    min: 0,
+    max: 15,
+    step: 0.5,
+  },
 };
 
 function defineCameraView(
@@ -134,6 +143,7 @@ export const cameraViews: readonly SettingsGroupDef<CameraViewKey>[] = [
     lookAhead: 0.25,
     endMargin: 6,
     nearEndMargin: 1,
+    endReveal: 0,
   }),
   defineCameraView('cameraView2', 'Kamera – vy 2 (från långsidan)', {
     direction: 0,
@@ -147,6 +157,7 @@ export const cameraViews: readonly SettingsGroupDef<CameraViewKey>[] = [
     lookAhead: 0.25,
     endMargin: 12,
     nearEndMargin: 12,
+    endReveal: 5,
   }),
 ];
 

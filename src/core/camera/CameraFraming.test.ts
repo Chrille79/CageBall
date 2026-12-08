@@ -21,6 +21,7 @@ const behindGoal: CameraFraming = {
   lookAhead: 0.25,
   endMargin: 6,
   nearEndMargin: 1,
+  endReveal: 0,
 };
 
 const fromTheSide: CameraFraming = {
@@ -98,6 +99,44 @@ describe('wantedFocus', () => {
 
     expect(farEnd.x).toBeCloseTo((32 - 6) * 0.9);
     expect(nearEnd.x).toBeCloseTo((-32 + 1) * 0.9);
+  });
+});
+
+describe('wantedFocus from the long side', () => {
+  const revealing: CameraFraming = { ...fromTheSide, endReveal: 5 };
+  const visibleHalfWidth = (aspect: number): number =>
+    Math.tan((25 * Math.PI) / 180) * revealing.distance * aspect;
+
+  it('follows as usual when the picture is wide enough to show the goal', () => {
+    const focus = wantedFocus(revealing, vec3(32, 0, 0), ZERO, PITCH_LENGTH, 16 / 9);
+    expect(focus.x).toBeCloseTo((32 - 12) * 0.85);
+  });
+
+  it('follows further on a narrow picture, so the goal is in view', () => {
+    const aspect = 1;
+    const focus = wantedFocus(revealing, vec3(32, 0, 0), ZERO, PITCH_LENGTH, aspect);
+    expect(focus.x + visibleHalfWidth(aspect)).toBeCloseTo(32 + 5);
+  });
+
+  it('does the same at the other end', () => {
+    const aspect = 1;
+    const focus = wantedFocus(revealing, vec3(-32, 0, 0), ZERO, PITCH_LENGTH, aspect);
+    expect(focus.x - visibleHalfWidth(aspect)).toBeCloseTo(-32 - 5);
+  });
+
+  it('never aims past the goal line', () => {
+    const focus = wantedFocus(revealing, vec3(32, 0, 0), ZERO, PITCH_LENGTH, 0.2);
+    expect(focus.x).toBeCloseTo(32);
+  });
+
+  it('still rests on the center spot when the ball is there', () => {
+    expect(wantedFocus(revealing, ZERO, ZERO, PITCH_LENGTH, 1).x).toBeCloseTo(0);
+  });
+
+  it('leaves the view from behind the goal alone', () => {
+    const narrow = wantedFocus({ ...behindGoal, endReveal: 5 }, vec3(10, 0, 10), ZERO, PITCH_LENGTH, 0.5);
+    const wide = wantedFocus({ ...behindGoal, endReveal: 5 }, vec3(10, 0, 10), ZERO, PITCH_LENGTH, 2);
+    expect(narrow).toEqual(wide);
   });
 });
 

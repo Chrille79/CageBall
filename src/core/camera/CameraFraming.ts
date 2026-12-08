@@ -22,6 +22,11 @@ export interface CameraFraming {
   readonly endMargin: number;
   /** The same, for the end closest to the camera. */
   readonly nearEndMargin: number;
+  /**
+   * From the long side: how far behind the goal line the picture must reach when the ball
+   * is at that end, in meters. On a narrow screen the camera follows further to manage it.
+   */
+  readonly endReveal: number;
 }
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -53,6 +58,7 @@ export function mixFramings(a: CameraFraming, b: CameraFraming, t: number): Came
     lookAhead: lerp(a.lookAhead, b.lookAhead, t),
     endMargin: lerp(a.endMargin, b.endMargin, t),
     nearEndMargin: lerp(a.nearEndMargin, b.nearEndMargin, t),
+    endReveal: lerp(a.endReveal, b.endReveal, t),
   };
 }
 
@@ -75,12 +81,15 @@ function forwardOf(direction: number): Vec3 {
 /**
  * The point on the ground the camera wants to aim at: the ball, a bit ahead of where it is going,
  * held back near the ends of the pitch and following more or less along each screen axis.
+ * `aspect` is the picture's width divided by its height. A narrow picture shows less of the
+ * pitch from the long side, so there the camera follows further towards the goals.
  */
 export function wantedFocus(
   framing: CameraFraming,
   ballPosition: Vec3,
   ballVelocity: Vec3,
   pitchLength: number,
+  aspect = 16 / 9,
 ): Vec3 {
   const forward = forwardOf(framing.direction);
   const right = vec3(forward.z, 0, -forward.x);
@@ -99,7 +108,17 @@ export function wantedFocus(
   const z = ballPosition.z + ballVelocity.z * framing.lookAhead;
 
   // Split the position into "sideways in the picture" and "into the picture".
-  const side = (x * right.x + z * right.z) * framing.sideFollow;
+  let side = (x * right.x + z * right.z) * framing.sideFollow;
+
+  // From the long side the goals are out at the edges of the picture. When the picture is too
+  // narrow to reach them, follow the ball further, so that the goal is in view when the ball is there.
+  const margin = x >= 0 ? eastMargin : westMargin;
+  const reach = Math.max(0, half - margin) * framing.sideFollow;
+  const visible = Math.tan(framing.fieldOfView * 0.5 * DEG_TO_RAD) * framing.distance * aspect;
+  const needed = Math.min(half, half + framing.endReveal - visible);
+  if (reach > 0 && needed > reach) {
+    side *= lerp(1, needed / reach, Math.abs(right.x));
+  }
   const depth = (x * forward.x + z * forward.z) * framing.depthFollow;
   return vec3(right.x * side + forward.x * depth, 0, right.z * side + forward.z * depth);
 }
