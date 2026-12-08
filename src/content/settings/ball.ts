@@ -94,25 +94,3 @@ export const ballSettings = defineSettings('ball', 'Boll', {
     step: 1,
   },
 });
-
-/** Values for the test kick that stands in for players until roadmap step 4. */
-export const testKickSettings = defineSettings('testKick', 'Testspark', {
-  speed: {
-    label: 'Sparkens fart',
-    description:
-      'Hur hårt testsparken (mellanslag eller A på handkontrollen) skickar iväg bollen, i meter per sekund.',
-    min: 2,
-    max: 60,
-    default: 24,
-    step: 1,
-  },
-  lift: {
-    label: 'Sparkens höjd',
-    description:
-      'Hur mycket uppåt testsparken går. 0 = längs marken, 1 = lika mycket uppåt som framåt.',
-    min: 0,
-    max: 1.5,
-    default: 0.4,
-    step: 0.05,
-  },
-});

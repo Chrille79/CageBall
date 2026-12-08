@@ -30,6 +30,9 @@ export const palette = {
   ball: [0.95, 0.95, 0.95],
   ballPatch: [0.08, 0.09, 0.12],
 
+  teamHome: [1, 0.5, 0.1],
+  teamAway: [0.1, 0.85, 0.8],
+
   floodlight: [1, 0.87, 0.7],
   nightSkyLight: [0.42, 0.55, 1],
   nightGroundLight: [0.04, 0.06, 0.12],

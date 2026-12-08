@@ -1,6 +1,6 @@
 import type { SettingsGroupDef } from '../../core/settings/Settings';
 import { arenaSettings } from './arena';
-import { ballSettings, testKickSettings } from './ball';
+import { ballSettings } from './ball';
 import { cameraSwingSettings, cameraViews } from './camera';
 import {
   arenaLookSettings,
@@ -8,11 +8,13 @@ import {
   pictureSettings,
   pitchLookSettings,
 } from './look';
+import { controlSettings, playerAnimationSettings, playerSettings } from './player';
 
 /** Every settings group in the game, in the order the settings panel shows them. */
 export const allSettings: readonly SettingsGroupDef[] = [
+  playerSettings,
+  controlSettings,
   ballSettings,
-  testKickSettings,
   ...cameraViews,
   cameraSwingSettings,
   arenaSettings,
@@ -20,4 +22,5 @@ export const allSettings: readonly SettingsGroupDef[] = [
   pitchLookSettings,
   arenaLookSettings,
   pictureSettings,
+  playerAnimationSettings,
 ];

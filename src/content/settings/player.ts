@@ -1,0 +1,315 @@
+import { defineSettings } from '../../core/settings/Settings';
+
+/**
+ * Everything that decides how a player feels. Starting values come from the Unity prototype.
+ * The physics engine is a different one here, so they may need tuning again.
+ */
+export const playerSettings = defineSettings('player', 'Spelare', {
+  walkSpeed: {
+    label: 'Fart utan sprint',
+    description: 'Hur fort spelaren springer utan sprint, i meter per sekund.',
+    min: 2,
+    max: 15,
+    default: 7,
+    step: 0.1,
+  },
+  sprintSpeed: {
+    label: 'Fart med sprint',
+    description: 'Hur fort spelaren springer med sprintknappen nedtryckt, i meter per sekund.',
+    min: 3,
+    max: 25,
+    default: 11,
+    step: 0.1,
+  },
+  acceleration: {
+    label: 'Acceleration',
+    description:
+      'Hur snabbt spelaren kommer upp i fart och bromsar. Högt värde = kvick och ryckig, lågt värde = seg och glidande.',
+    min: 5,
+    max: 200,
+    default: 60,
+    step: 1,
+  },
+  turnSpeed: {
+    label: 'Vändfart',
+    description: 'Hur snabbt spelaren vänder sig, i grader per sekund.',
+    min: 90,
+    max: 2000,
+    default: 900,
+    step: 10,
+  },
+  ballCarrySpeedFactor: {
+    label: 'Fart med boll',
+    description:
+      'Hur mycket långsammare spelaren blir med bollen. 1 = lika snabb, 0,5 = hälften så snabb.',
+    min: 0.5,
+    max: 1,
+    default: 0.9,
+  },
+  controlRadius: {
+    label: 'Räckvidd för att ta bollen',
+    description: 'Hur nära bollen spelaren måste vara för att ta den, i meter.',
+    min: 0.5,
+    max: 3,
+    default: 1.1,
+  },
+  holdDistance: {
+    label: 'Bollens avstånd vid fötterna',
+    description: 'Hur långt framför spelaren bollen ligger när spelaren har den, i meter.',
+    min: 0.8,
+    max: 2,
+    default: 0.85,
+  },
+  ballPickupCooldown: {
+    label: 'Väntetid innan bollen kan tas igen',
+    description:
+      'Hur länge spelaren måste vänta efter en pass, ett skott eller en tappad boll innan den kan ta bollen igen, i sekunder.',
+    min: 0,
+    max: 2,
+    default: 0.35,
+  },
+  passSpeed: {
+    label: 'Passkraft',
+    description: 'Hur hård en pass är, i meter per sekund.',
+    min: 5,
+    max: 45,
+    default: 18,
+    step: 0.5,
+  },
+  passLift: {
+    label: 'Passens höjd',
+    description: 'Hur mycket uppåt en pass går, i grader. 0 = längs marken.',
+    min: 0,
+    max: 45,
+    default: 5,
+    step: 1,
+  },
+  shotSpeed: {
+    label: 'Skottkraft',
+    description:
+      'Hur hårt ett skott är, i meter per sekund. Bollen har också en egen högsta fart i bollens inställningar.',
+    min: 10,
+    max: 60,
+    default: 32,
+    step: 0.5,
+  },
+  shotLift: {
+    label: 'Skottets höjd',
+    description: 'Hur mycket uppåt ett skott går, i grader. 0 = längs marken.',
+    min: 0,
+    max: 45,
+    default: 12,
+    step: 1,
+  },
+  tackleDistance: {
+    label: 'Tacklingsavstånd',
+    description: 'Hur långt spelaren kastar sig framåt i en tackling, i meter.',
+    min: 1,
+    max: 8,
+    default: 3.5,
+    step: 0.1,
+  },
+  tackleDuration: {
+    label: 'Tacklingens längd',
+    description: 'Hur länge en tackling pågår, i sekunder. Kortare tid = snabbare kast.',
+    min: 0.1,
+    max: 1,
+    default: 0.25,
+  },
+  tackleCooldown: {
+    label: 'Väntetid mellan tacklingar',
+    description: 'Hur länge spelaren måste vänta mellan två tacklingar, i sekunder.',
+    min: 0,
+    max: 3,
+    default: 0.8,
+  },
+  tackleHitRadius: {
+    label: 'Tacklingens räckvidd',
+    description:
+      'Hur nära en motståndare måste vara för att träffas av tacklingen, i meter.',
+    min: 0.5,
+    max: 3,
+    default: 1,
+  },
+  stunDuration: {
+    label: 'Tid på marken',
+    description: 'Hur länge en tacklad spelare ligger nere, i sekunder.',
+    min: 0.1,
+    max: 3,
+    default: 0.9,
+  },
+  tackleKnockSpeed: {
+    label: 'Bollens fart efter tackling',
+    description:
+      'Hur hårt bollen flyger iväg från en tacklad spelare, i meter per sekund.',
+    min: 0,
+    max: 25,
+    default: 9,
+    step: 0.5,
+  },
+});
+
+/** How the stick on the gamepad is read. */
+export const controlSettings = defineSettings('controls', 'Styrning', {
+  stickDeadzone: {
+    label: 'Dödzon på spaken',
+    description:
+      'Hur långt spaken måste röras innan spelaren börjar gå. Höj om spelaren rör sig av sig själv när du släpper spaken.',
+    min: 0,
+    max: 0.6,
+    default: 0.2,
+  },
+  triggerPoint: {
+    label: 'Tryck för sprint',
+    description:
+      'Hur långt avtryckaren måste tryckas in för att sprinten ska gå igång. 0,1 = minsta lilla tryck, 0,9 = nästan i botten.',
+    min: 0.05,
+    max: 0.95,
+    default: 0.5,
+    step: 0.05,
+  },
+});
+
+/** How the character's animations are timed against what the player does. */
+export const playerAnimationSettings = defineSettings('playerAnimation', 'Figurens rörelser', {
+  speedSmoothTime: {
+    label: 'Mjukhet mellan stå och springa',
+    description:
+      'Hur mjukt figuren byter mellan att stå och springa, i sekunder. Högre = mjukare men segare.',
+    min: 0,
+    max: 0.5,
+    default: 0.08,
+  },
+  jogBlendSpeed: {
+    label: 'Fart för fullt löpsteg',
+    description:
+      'Vid den här farten, i meter per sekund, springer figuren med fullt löpsteg. Under den blandas löpsteget med att stå still.',
+    min: 1,
+    max: 15,
+    default: 5,
+    step: 0.1,
+  },
+  sprintStepSpeed: {
+    label: 'Stegtakt i sprint',
+    description:
+      'Hur fort benen går när spelaren sprintar. 1 = samma takt som vanlig löpning. Högre = snabbare steg, så att fötterna inte ser ut att glida.',
+    min: 0.5,
+    max: 2.5,
+    default: 1,
+    step: 0.05,
+  },
+  passFadeTime: {
+    label: 'Pass: övergång',
+    description: 'Hur snabbt figuren går över till passningsrörelsen, i sekunder.',
+    min: 0,
+    max: 0.5,
+    default: 0.05,
+  },
+  passStartOffset: {
+    label: 'Pass: hoppa in i rörelsen',
+    description:
+      'Hur långt in i passningsrörelsen den börjar, i sekunder. Bollen sticker iväg direkt när du trycker, så hoppa över uppladdningen så att foten hinner med.',
+    min: 0,
+    max: 1,
+    default: 0.15,
+  },
+  passPlaySpeed: {
+    label: 'Pass: tempo',
+    description: 'Hur fort passningsrörelsen spelas upp. 1 = som den är inspelad.',
+    min: 0.5,
+    max: 3,
+    default: 1.2,
+    step: 0.05,
+  },
+  shootFadeTime: {
+    label: 'Skott: övergång',
+    description: 'Hur snabbt figuren går över till skottrörelsen, i sekunder.',
+    min: 0,
+    max: 0.5,
+    default: 0.05,
+  },
+  shootStartOffset: {
+    label: 'Skott: hoppa in i rörelsen',
+    description:
+      'Hur långt in i skottrörelsen den börjar, i sekunder. Högre = foten träffar bollen tidigare.',
+    min: 0,
+    max: 1.5,
+    default: 0.35,
+  },
+  shootPlaySpeed: {
+    label: 'Skott: tempo',
+    description: 'Hur fort skottrörelsen spelas upp. 1 = som den är inspelad.',
+    min: 0.5,
+    max: 3,
+    default: 1.3,
+    step: 0.05,
+  },
+  kickExitPoint: {
+    label: 'Pass och skott: lämna rörelsen',
+    description:
+      'Hur stor del av pass- och skottrörelsen som spelas innan figuren går tillbaka till att springa. 1 = hela rörelsen.',
+    min: 0.3,
+    max: 1,
+    default: 0.75,
+  },
+  kickExitTime: {
+    label: 'Pass och skott: övergång tillbaka',
+    description: 'Hur snabbt figuren går tillbaka till att springa efter pass och skott, i sekunder.',
+    min: 0,
+    max: 1,
+    default: 0.15,
+  },
+  tackleFadeTime: {
+    label: 'Tackling: övergång',
+    description: 'Hur snabbt figuren kastar sig in i tacklingen, i sekunder.',
+    min: 0,
+    max: 0.5,
+    default: 0.05,
+  },
+  tackleStartOffset: {
+    label: 'Tackling: hoppa in i rörelsen',
+    description: 'Hur långt in i tacklingsrörelsen den börjar, i sekunder.',
+    min: 0,
+    max: 1.5,
+    default: 0.3,
+  },
+  tacklePlaySpeed: {
+    label: 'Tackling: tempo',
+    description: 'Hur fort tacklingsrörelsen spelas upp. 1 = som den är inspelad.',
+    min: 0.5,
+    max: 3,
+    default: 1.6,
+    step: 0.05,
+  },
+  tackleRecoverTime: {
+    label: 'Tackling: resa sig',
+    description:
+      'Hur snabbt figuren reser sig och börjar springa igen efter en tackling, i sekunder.',
+    min: 0,
+    max: 1,
+    default: 0.3,
+  },
+  stunFadeTime: {
+    label: 'Bli tacklad: övergång',
+    description: 'Hur snabbt figuren börjar ramla när den blir tacklad, i sekunder.',
+    min: 0,
+    max: 0.5,
+    default: 0.05,
+  },
+  stunPlaySpeed: {
+    label: 'Bli tacklad: tempo',
+    description: 'Hur fort fallet spelas upp. 1 = som det är inspelat.',
+    min: 0.5,
+    max: 3,
+    default: 1.5,
+    step: 0.05,
+  },
+  stunRecoverTime: {
+    label: 'Bli tacklad: resa sig',
+    description:
+      'Hur snabbt figuren kommer upp på fötterna igen efter att ha blivit tacklad, i sekunder.',
+    min: 0,
+    max: 1,
+    default: 0.35,
+  },
+});
