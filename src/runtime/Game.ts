@@ -1,28 +1,29 @@
 import { Scene } from 'three/webgpu';
 import { allSettings } from '../content/settings';
 import { arenaSettings } from '../content/settings/arena';
+import { fixture } from '../content/teams';
 import {
   arenaLookSettings,
   energyFieldSettings,
   pictureSettings,
 } from '../content/settings/look';
-import { palette } from '../content/palette';
-import { ArenaDimensions } from '../core/arena/ArenaDimensions';
 import { SettingsStore } from '../core/settings/Settings';
 import { Team } from '../core/Team';
 import { ArenaColliders } from './arena/ArenaColliders';
+import { readArenaDimensions } from './arena/arenaDimensions';
 import { ArenaVisuals } from './arena/ArenaVisuals';
 import { EnergyFieldEffects } from './arena/EnergyFieldEffects';
 import { Ball } from './ball/Ball';
 import { MatchCamera } from './camera/MatchCamera';
+import { MatchHud } from './hud/MatchHud';
+import { Match } from './match/Match';
 import { createRenderer, type RendererBackend } from './createRenderer';
 import { ButtonInput, GamepadButton } from './input/ButtonInput';
 import { PlayerInput } from './input/PlayerInput';
 import { PhysicsWorld } from './physics/PhysicsWorld';
 import { CharacterAssets } from './players/CharacterAssets';
 import { HumanController } from './players/HumanController';
-import { Player } from './players/Player';
-import { PlayerCharacter } from './players/PlayerCharacter';
+import { ControlMarker } from './players/ControlMarker';
 import { Lighting } from './scene/Lighting';
 import { NightSky } from './scene/NightSky';
 import { Picture } from './scene/Picture';
@@ -33,20 +34,13 @@ import { settingUniforms } from './settings/settingUniforms';
 /** A frame never counts as longer than this, so a pause or a hidden tab does not make things jump. */
 const MAX_FRAME_TIME = 0.1;
 
-/** How far from the center spot the steered player starts, in meters. */
-const PLAYER_START_DISTANCE = 4;
-
-/** How far from the center spot the standing opponent starts, in meters. */
-const OPPONENT_START_DISTANCE = 10;
-
 export interface GameHandle {
   readonly backend: RendererBackend;
   readonly settings: SettingsStore;
   readonly ball: Ball;
-  /** The player the person steers. */
-  readonly player: Player;
-  /** A player who only stands there, to have someone to tackle until there are teams. */
-  readonly opponent: Player;
+  readonly match: Match;
+  /** The person at the gamepad or keyboard. */
+  readonly human: HumanController;
   readonly camera: MatchCamera;
   readonly panel: SettingsPanel;
 }
@@ -65,7 +59,6 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   renderer.shadowMap.enabled = true;
 
   const scene = new Scene();
-  const arena = settings.values(arenaSettings);
   const fieldEffects = new EnergyFieldEffects(settings);
   const colliders = new ArenaColliders(physics);
   const visuals = new ArenaVisuals(settings, fieldEffects.nodes);
@@ -76,24 +69,19 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   const picture = new Picture(settings, renderer, scene, camera.camera);
   scene.add(sky.mesh, lighting.group, visuals.group, ball.mesh);
 
-  // One player to steer and one who only stands there, until there are teams.
-  const players: Player[] = [];
-  const player = new Player(settings, physics, ball, Team.Home, players);
-  const opponent = new Player(settings, physics, ball, Team.Away, players);
-  players.push(player, opponent);
-  const figures = [
-    new PlayerCharacter(characters, player, settings, palette.teamHome),
-    new PlayerCharacter(characters, opponent, settings, palette.teamAway),
-  ];
-  scene.add(player.root, opponent.root);
-  const human = new HumanController(new PlayerInput(window, settings), camera.camera, player);
-
-  const kickOff = (): void => {
-    player.teleport({ x: -PLAYER_START_DISTANCE, y: 0, z: 0 }, 90);
-    opponent.teleport({ x: OPPONENT_START_DISTANCE, y: 0, z: 0 }, -90);
-    ball.place({ x: 0, y: ball.radius, z: 0 });
-  };
-  kickOff();
+  // Both teams, with the computer steering everyone the person does not.
+  const match = new Match(settings, physics, ball, characters);
+  const human = new HumanController(
+    settings,
+    new PlayerInput(window, settings),
+    camera.camera,
+    match,
+    Team.Home,
+  );
+  const marker = new ControlMarker(settings, human, fixture.home.color);
+  const hud = new MatchHud(overlay, settings, match, human, camera.camera);
+  scene.add(match.group, marker.mesh);
+  match.flow.startKickoff();
 
   // Effects listen to events. Nothing in the ball knows that the field lights up.
   ball.energyFieldHit.subscribe(({ info, point }) => fieldEffects.showHit(point, info.strength));
@@ -117,18 +105,7 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
       return;
     }
 
-    const dimensions = new ArenaDimensions({
-      length: arena.pitchLength,
-      width: arena.pitchWidth,
-      boardHeight: arena.boardHeight,
-      fieldHeight: arena.fieldHeight,
-      wallThickness: arena.wallThickness,
-      cornerRadius: arena.cornerRadius,
-      cornerSegments: arena.cornerSegments,
-      goalWidth: arena.goalWidth,
-      goalHeight: arena.goalHeight,
-      goalDepth: arena.goalDepth,
-    });
+    const dimensions = readArenaDimensions(settings);
     if (collidersAreStale) {
       colliders.rebuild(dimensions);
     }
@@ -142,7 +119,11 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   const panel = new SettingsPanel(overlay, settings, storage);
 
   const input = new ButtonInput(window);
-  input.bind({ keys: ['KeyR'], buttons: [GamepadButton.Y], onPress: kickOff });
+  input.bind({
+    keys: ['KeyR'],
+    buttons: [GamepadButton.Y],
+    onPress: () => match.flow.startKickoff(),
+  });
   input.bind({ keys: ['Digit1', 'Numpad1'], onPress: () => camera.showView(1) });
   input.bind({ keys: ['Digit2', 'Numpad2'], onPress: () => camera.showView(2) });
   input.bind({ buttons: [GamepadButton.View], onPress: () => camera.showNextView() });
@@ -170,17 +151,14 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
     rebuildArena();
     const blend = physics.advance(frameTime);
     ball.updateVisual(blend);
-    for (const each of players) {
-      each.updateVisual(blend);
-    }
-    for (const figure of figures) {
-      figure.update(frameTime);
-    }
+    match.updateVisuals(blend, frameTime);
+    marker.update(frameTime);
     fieldEffects.update(elapsed);
     camera.update(frameTime);
     sky.follow(camera.camera);
+    hud.update(elapsed);
     picture.render();
   });
 
-  return { backend, settings, ball, player, opponent, camera, panel };
+  return { backend, settings, ball, match, human, camera, panel };
 }
