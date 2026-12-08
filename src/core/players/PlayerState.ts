@@ -6,6 +6,8 @@ export const PlayerState = {
   Tackling: 'tackling',
   /** A goalkeeper throwing themselves sideways to save a shot. */
   Diving: 'diving',
+  /** On the ground after a bicycle kick, and cannot do anything until back up. */
+  BicycleKick: 'bicycleKick',
   /** Knocked down by a tackle and cannot do anything for a moment. */
   Stunned: 'stunned',
 } as const;

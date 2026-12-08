@@ -177,6 +177,38 @@ export class PlayerBrain {
     };
   }
 
+  /**
+   * What to do with a high ball that is within reach right now. Close to the goal: a header
+   * at it, or now and then a bicycle kick when one can be done. Farther out: a header to the
+   * best teammate, or away up the pitch when nobody is free.
+   */
+  decideHighBall(snapshot: AiSnapshot, tuning: AiTuning, canBicycleKick: boolean): AiDecision {
+    const self = selfOf(snapshot);
+    const goal = goalCenter(snapshot, snapshot.attackDirection);
+    const toGoal = flat(sub(goal, self.position));
+
+    if (length(toGoal) <= tuning.shootDistance) {
+      const offset = (this.random.next() * 2 - 1) * snapshot.goalWidth * 0.5 * tuning.shotSpread;
+      const aim = flatDirection(sub(add(goal, vec3(0, 0, offset)), self.position));
+      const kick =
+        canBicycleKick &&
+        tuning.bicycleKickChance > 0 &&
+        this.random.next() < tuning.bicycleKickChance;
+      return {
+        move: ZERO,
+        sprint: false,
+        action: kick ? AiAction.BicycleKick : AiAction.HeadShot,
+        aim,
+      };
+    }
+
+    const target = bestPassTarget(snapshot, tuning, self, -3);
+    const aim = target
+      ? flatDirection(sub(target.position, self.position))
+      : vec3(snapshot.attackDirection, 0, 0);
+    return { move: ZERO, sprint: false, action: AiAction.HeadPass, aim };
+  }
+
   private decideKeeperWithBall(snapshot: AiSnapshot, tuning: AiTuning, self: AiPlayerInfo): AiDecision {
     const target = bestPassTarget(snapshot, tuning, self, -Infinity);
     if (target) {

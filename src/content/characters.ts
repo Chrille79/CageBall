@@ -19,6 +19,11 @@ export const character = {
     tackle: './characters/animations/tackle.fbx',
     tackle2: './characters/animations/tackle-2.fbx',
     tackle3: './characters/animations/tackle-3.fbx',
+    /** Headers. Which one plays is picked at random. */
+    header: './characters/animations/header.fbx',
+    header2: './characters/animations/header-2.fbx',
+    /** Falling backwards and kicking the ball over the head. */
+    bicycleKick: './characters/animations/bicycle-kick.fbx',
     stunned: './characters/animations/trip.fbx',
     standUp: './characters/animations/stand-up.fbx',
     keeperIdle: './characters/animations/keeper-idle.fbx',
@@ -29,6 +34,16 @@ export const character = {
     diveLeft: './characters/animations/dive-left.fbx',
     /** The goalkeeper throws themselves to their own right. */
     diveRight: './characters/animations/dive-right.fbx',
+  },
+
+  /**
+   * Where in a clip the head or foot meets the ball, in seconds. Measured from the clips,
+   * so that the movement can be started at the moment the ball leaves.
+   */
+  contactTimes: {
+    header: 1.0,
+    header2: 0.35,
+    bicycleKick: 0.85,
   },
 
   /** How tall the character stands on the pitch, in meters. */

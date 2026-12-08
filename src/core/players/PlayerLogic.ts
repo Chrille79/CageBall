@@ -32,6 +32,15 @@ export class PlayerLogic {
 
   readonly diveEnded = new Signal<void>();
 
+  /** Raised when the player heads the ball. */
+  readonly headed = new Signal<void>();
+
+  /** Raised when the player throws themselves backwards and kicks the ball over their head. */
+  readonly bicycleKicked = new Signal<void>();
+
+  /** Raised when the player is back on their feet after a bicycle kick. */
+  readonly bicycleKickEnded = new Signal<void>();
+
   /** Raised when the player stops a shot: takes a fast ball, or takes the ball in a dive. */
   readonly saved = new Signal<void>();
 
@@ -70,6 +79,16 @@ export class PlayerLogic {
     return this.currentState === PlayerState.Ready && !this.holdsBall && this.diveCooldownLeft <= 0;
   }
 
+  /**
+   * Can head a ball or kick it over their head: on their feet, free and without the ball,
+   * and not just after playing it, so that the same ball is not played twice.
+   */
+  get canPlayHighBall(): boolean {
+    return (
+      this.currentState === PlayerState.Ready && !this.holdsBall && this.pickupCooldownLeft <= 0
+    );
+  }
+
   get canTackle(): boolean {
     return this.currentState === PlayerState.Ready && !this.holdsBall && this.tackleCooldownLeft <= 0;
   }
@@ -101,6 +120,8 @@ export class PlayerLogic {
     } else if (finished === PlayerState.Diving) {
       this.diveCooldownLeft = this.timings.diveCooldown;
       this.diveEnded.emit();
+    } else if (finished === PlayerState.BicycleKick) {
+      this.bicycleKickEnded.emit();
     } else {
       this.recovered.emit();
     }
@@ -147,6 +168,31 @@ export class PlayerLogic {
     }
   }
 
+  /** Heads the ball. The caller sends the ball away. */
+  tryHeader(): boolean {
+    if (!this.canPlayHighBall) {
+      return false;
+    }
+
+    // The ball must get away from the head before the same player can take it.
+    this.pickupCooldownLeft = this.timings.ballPickupCooldown;
+    this.headed.emit();
+    return true;
+  }
+
+  /** Kicks the ball over the head and lands on the ground. The caller sends the ball away. */
+  tryBicycleKick(): boolean {
+    if (!this.canPlayHighBall) {
+      return false;
+    }
+
+    this.currentState = PlayerState.BicycleKick;
+    this.stateTimeLeft = this.timings.bicycleKickDuration;
+    this.pickupCooldownLeft = this.timings.ballPickupCooldown;
+    this.bicycleKicked.emit();
+    return true;
+  }
+
   tryStartTackle(): boolean {
     if (!this.canTackle) {
       return false;
@@ -177,6 +223,7 @@ export class PlayerLogic {
 
     const wasTackling = this.currentState === PlayerState.Tackling;
     const wasDiving = this.currentState === PlayerState.Diving;
+    const wasKicking = this.currentState === PlayerState.BicycleKick;
     this.currentState = PlayerState.Stunned;
     this.stateTimeLeft = this.timings.stunDuration;
     if (wasTackling) {
@@ -186,6 +233,9 @@ export class PlayerLogic {
     if (wasDiving) {
       this.diveCooldownLeft = this.timings.diveCooldown;
       this.diveEnded.emit();
+    }
+    if (wasKicking) {
+      this.bicycleKickEnded.emit();
     }
 
     if (this.holdsBall) {

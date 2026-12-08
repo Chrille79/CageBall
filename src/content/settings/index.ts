@@ -11,6 +11,7 @@ import {
 import { aiSettings, markerSettings, matchSettings, pointerSettings } from './match';
 import {
   controlSettings,
+  highBallSettings,
   keeperSettings,
   playerAnimationSettings,
   playerSettings,
@@ -21,6 +22,7 @@ export const allSettings: readonly SettingsGroupDef[] = [
   matchSettings,
   playerSettings,
   keeperSettings,
+  highBallSettings,
   controlSettings,
   aiSettings,
   ballSettings,

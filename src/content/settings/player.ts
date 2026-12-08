@@ -268,6 +268,112 @@ export const keeperSettings = defineSettings('keeper', 'Målvakt', {
   },
 });
 
+/** Headers and bicycle kicks: how high the ball must come and how hard it goes away. */
+export const highBallSettings = defineSettings('highBall', 'Nick och cykelspark', {
+  headerMinHeight: {
+    label: 'Nick: lägsta bollhöjd',
+    description:
+      'Hur högt bollen minst måste vara för att du ska kunna nicka den, i meter över fötterna. Lägre bollar tar spelaren med fötterna istället.',
+    min: 0.5,
+    max: 2.5,
+    default: 1.1,
+  },
+  headerMaxHeight: {
+    label: 'Nick: högsta bollhöjd',
+    description: 'Hur högt bollen högst får vara för att du ska nå den med huvudet, i meter över fötterna.',
+    min: 1,
+    max: 4,
+    default: 2.5,
+  },
+  headerReach: {
+    label: 'Nick: räckvidd',
+    description: 'Hur nära spelaren bollen måste vara för en nick, i meter längs marken.',
+    min: 0.3,
+    max: 3,
+    default: 1.3,
+  },
+  headerBufferTime: {
+    label: 'Nick: tryck i förväg',
+    description:
+      'Om du trycker på skott lite för tidigt, väntar nicken så här länge på bollen, i sekunder. Högre = lättare att träffa. 0 = du måste pricka exakt.',
+    min: 0,
+    max: 1,
+    default: 0.3,
+  },
+  headerShotSpeed: {
+    label: 'Nick: kraft mot mål',
+    description: 'Hur hård en nick blir när du nickar med skottknappen, i meter per sekund.',
+    min: 5,
+    max: 45,
+    default: 24,
+    step: 0.5,
+  },
+  headerPassSpeed: {
+    label: 'Nick: kraft i passning',
+    description: 'Hur hård en nick blir när du nickar till en lagkamrat med passknappen, i meter per sekund.',
+    min: 5,
+    max: 40,
+    default: 15,
+    step: 0.5,
+  },
+  headerLift: {
+    label: 'Nick: riktning upp eller ner',
+    description:
+      'Åt vilket håll nicken går i höjdled, i grader. Under 0 = ner mot gräset, över 0 = uppåt.',
+    min: -30,
+    max: 30,
+    default: -4,
+    step: 1,
+  },
+  bicycleMinHeight: {
+    label: 'Cykelspark: lägsta bollhöjd',
+    description:
+      'Hur högt bollen minst måste vara för en cykelspark (X när bollen kommer högt), i meter över fötterna.',
+    min: 0.5,
+    max: 3,
+    default: 1.3,
+  },
+  bicycleMaxHeight: {
+    label: 'Cykelspark: högsta bollhöjd',
+    description: 'Hur högt bollen högst får vara för en cykelspark, i meter över fötterna.',
+    min: 1,
+    max: 4,
+    default: 2.6,
+  },
+  bicycleReach: {
+    label: 'Cykelspark: räckvidd',
+    description:
+      'Hur nära spelaren bollen måste vara för en cykelspark, i meter längs marken. Lägre = svårare att lyckas.',
+    min: 0.3,
+    max: 3,
+    default: 1.1,
+  },
+  bicycleSpeed: {
+    label: 'Cykelspark: kraft',
+    description: 'Hur hård en cykelspark blir, i meter per sekund.',
+    min: 10,
+    max: 60,
+    default: 40,
+    step: 0.5,
+  },
+  bicycleLift: {
+    label: 'Cykelspark: riktning upp eller ner',
+    description: 'Åt vilket håll cykelsparken går i höjdled, i grader. Under 0 = ner mot gräset.',
+    min: -30,
+    max: 30,
+    default: -2,
+    step: 1,
+  },
+  bicycleDuration: {
+    label: 'Cykelspark: tid på marken',
+    description:
+      'Hur länge spelaren ligger kvar och reser sig efter en cykelspark, i sekunder. Under tiden kan spelaren inte göra något.',
+    min: 0.3,
+    max: 3,
+    default: 1.2,
+  },
+});
+
 /** How the stick on the gamepad is read. */
 export const controlSettings = defineSettings('controls', 'Styrning', {
   stickDeadzone: {
@@ -481,6 +587,59 @@ export const playerAnimationSettings = defineSettings('playerAnimation', 'Figure
     min: 0,
     max: 0.5,
     default: 0.1,
+  },
+  headerLead: {
+    label: 'Nick: hur tidigt rörelsen börjar',
+    description:
+      'Hur långt före själva träffen nickrörelsen börjar, i sekunder av rörelsen. Bollen far iväg direkt när du trycker, så ett litet värde gör att huvudet hinner med.',
+    min: 0,
+    max: 1,
+    default: 0.1,
+  },
+  headerPlaySpeed: {
+    label: 'Nick: tempo',
+    description: 'Hur fort nickrörelsen spelas upp. 1 = som den är inspelad.',
+    min: 0.5,
+    max: 3,
+    default: 1.4,
+    step: 0.05,
+  },
+  headerHoldTime: {
+    label: 'Nick: tid innan springa igen',
+    description:
+      'Hur länge efter träffen nickrörelsen fortsätter innan figuren går tillbaka till att springa, i sekunder.',
+    min: 0,
+    max: 1.5,
+    default: 0.3,
+  },
+  headerFadeTime: {
+    label: 'Nick: övergång',
+    description: 'Hur snabbt figuren går över till att nicka, och tillbaka efteråt, i sekunder.',
+    min: 0,
+    max: 0.5,
+    default: 0.06,
+  },
+  bicycleLead: {
+    label: 'Cykelspark: hur tidigt rörelsen börjar',
+    description:
+      'Hur långt före själva träffen cykelsparken börjar, i sekunder av rörelsen. Resten av rörelsen, uppresningen också, spelas så att den är klar när spelaren får springa igen.',
+    min: 0,
+    max: 0.85,
+    default: 0.15,
+  },
+  bicycleFadeTime: {
+    label: 'Cykelspark: övergång',
+    description: 'Hur snabbt figuren kastar sig in i cykelsparken, i sekunder.',
+    min: 0,
+    max: 0.5,
+    default: 0.05,
+  },
+  bicycleRecoverTime: {
+    label: 'Cykelspark: tillbaka till att springa',
+    description: 'Hur mjukt figuren går över till att springa när den har rest sig, i sekunder.',
+    min: 0,
+    max: 1,
+    default: 0.2,
   },
   diveFadeTime: {
     label: 'Målvaktens kast: övergång',

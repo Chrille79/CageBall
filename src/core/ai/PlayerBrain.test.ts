@@ -12,6 +12,7 @@ import { PlayerBrain } from './PlayerBrain';
 const tuning: AiTuning = {
   shootDistance: 10,
   shotChargeChance: 0,
+  bicycleKickChance: 0,
   shotSpread: 0.7,
   pressureDistance: 4,
   passMinDistance: 3,
@@ -291,6 +292,50 @@ describe('PlayerBrain', () => {
           expect(shot(vec3(-11, 0, 0.3), vec3(-24, 0, 7.5), custom, brain).action).toBe(first);
         }
       }
+    });
+  });
+
+  describe('high balls', () => {
+    const highBall = (x: number, team: AiPlayerInfo[], custom: Partial<AiTuning> = {}, kick = true) =>
+      new PlayerBrain(1).decideHighBall(
+        snapshot(0, team, [at(-10, 0)], vec3(x, 1.8, 0)),
+        { ...tuning, ...custom },
+        kick,
+      );
+
+    it('heads at the goal when close to it', () => {
+      const decision = highBall(14, [at(14, 0)]);
+
+      expect(decision.action).toBe(AiAction.HeadShot);
+      expect(decision.aim.x).toBeGreaterThan(0.5);
+    });
+
+    it('takes a bicycle kick at the goal when it always tries and can', () => {
+      const decision = highBall(14, [at(14, 0)], { bicycleKickChance: 1 });
+
+      expect(decision.action).toBe(AiAction.BicycleKick);
+      expect(decision.aim.x).toBeGreaterThan(0.5);
+    });
+
+    it('heads instead when a bicycle kick cannot be done', () => {
+      const decision = highBall(14, [at(14, 0)], { bicycleKickChance: 1 }, false);
+
+      expect(decision.action).toBe(AiAction.HeadShot);
+    });
+
+    it('heads to a free teammate far from the goal', () => {
+      const decision = highBall(-5, [at(-5, 0), at(3, 6)]);
+
+      expect(decision.action).toBe(AiAction.HeadPass);
+      const toMate = normalize(sub(vec3(3, 0, 6), vec3(-5, 0, 0)));
+      expect(dot(decision.aim, toMate)).toBeGreaterThan(0.99);
+    });
+
+    it('heads the ball up the pitch when nobody is free', () => {
+      const decision = highBall(-5, [at(-5, 0)]);
+
+      expect(decision.action).toBe(AiAction.HeadPass);
+      expect(decision.aim.x).toBe(1);
     });
   });
 });

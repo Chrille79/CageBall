@@ -18,6 +18,12 @@ export const AiAction = {
   Tackle: 'tackle',
   /** A goalkeeper throws themselves sideways. */
   Dive: 'dive',
+  /** Heads a high ball at the goal. */
+  HeadShot: 'headShot',
+  /** Heads a high ball to a teammate, or away up the pitch. */
+  HeadPass: 'headPass',
+  /** Kicks a high ball over the head at the goal, landing on the ground. */
+  BicycleKick: 'bicycleKick',
 } as const;
 
 export type AiAction = (typeof AiAction)[keyof typeof AiAction];
@@ -58,7 +64,7 @@ export interface AiDecision {
   readonly move: Vec3;
   readonly sprint: boolean;
   readonly action: AiAction;
-  /** Direction along the ground for a pass, shot, tackle or dive. */
+  /** Direction along the ground for a pass, shot, tackle, dive, header or bicycle kick. */
   readonly aim: Vec3;
   /**
    * How hard a shot is, from 0 (a quick tap) to 1 (fully charged). Anything above 0 means the
@@ -84,6 +90,8 @@ export interface AiTuning {
    * the farther from the goal it is taken, up to full power at the shooting distance.
    */
   readonly shotChargeChance: number;
+  /** How often a high ball near the goal is taken with a bicycle kick, 0 (never) to 1 (always). */
+  readonly bicycleKickChance: number;
   /** How much of the goal's width shots are spread over, 0 to 1. */
   readonly shotSpread: number;
   /** Looks for a pass when an opponent is closer than this. */

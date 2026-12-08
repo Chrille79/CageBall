@@ -56,6 +56,14 @@ export const aiSettings = defineSettings('ai', 'Datorspelare', {
     max: 1,
     default: 0.6,
   },
+  bicycleKickChance: {
+    label: 'Datorn tar cykelspark',
+    description:
+      'Hur ofta datorn försöker med cykelspark när en hög boll kommer nära mål. 0 = aldrig, 1 = varje gång det går. Annars nickar den.',
+    min: 0,
+    max: 1,
+    default: 0.35,
+  },
   shotSpread: {
     label: 'Spridning på skotten',
     description:

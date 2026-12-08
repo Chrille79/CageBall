@@ -1,7 +1,9 @@
 import { Vector3, type Camera } from 'three/webgpu';
-import { controlSettings, playerSettings } from '../../content/settings/player';
+import { controlSettings, highBallSettings, playerSettings } from '../../content/settings/player';
 import { PlayerRole } from '../../core/ai/AiTypes';
+import { attackDirectionOf } from '../../core/match/MatchFlow';
 import type { Vec3 } from '../../core/math/Vec3';
+import { BufferedPress } from '../../core/players/HighBall';
 import { forwardOf, stickToWorld } from '../../core/players/PlayerMotion';
 import { ShotCharge } from '../../core/players/ShotCharge';
 import { pickClosest, pickInDirection } from '../../core/players/TargetPicking';
@@ -34,7 +36,11 @@ export class HumanController {
   private readonly match: Match;
   private readonly controls;
   private readonly feel;
+  private readonly highBall;
   private readonly forward = new Vector3();
+
+  /** A press of the shot button without the ball, waiting a moment for a high ball to head. */
+  private readonly headerPress: BufferedPress;
   private current: Player;
 
   /** The teammate a pass is on its way to, and how long to keep waiting for it to arrive. */
@@ -55,6 +61,8 @@ export class HumanController {
     this.controls = settings.values(controlSettings);
     this.feel = settings.values(playerSettings);
     this.shotCharge = new ShotCharge(this.feel.shotChargeTime);
+    this.highBall = settings.values(highBallSettings);
+    this.headerPress = new BufferedPress(this.highBall.headerBufferTime);
 
     // The last free one in the formation is the one a person steers from the start.
     const first = [...match.playersOf(team)].reverse().find((mate) => !match.isSteered(mate));
@@ -77,6 +85,7 @@ export class HumanController {
       this.current.setMove({ x: 0, y: 0, z: 0 });
       this.current.setSprint(false);
       this.shotCharge.cancel();
+      this.headerPress.clear();
       return;
     }
 
@@ -88,8 +97,10 @@ export class HumanController {
     if (this.controls.followTheBall >= 0.5) {
       this.followTheBall();
     }
-    // Without the ball the pass button has nothing to pass, so it switches player instead.
-    const passSwitches = commands.pass && !this.current.hasBall;
+    // Without the ball the pass button heads a high ball to a teammate. With nothing to head,
+    // it has nothing to pass, so it switches player instead.
+    const passHeads = commands.pass && !this.current.hasBall && this.current.canHeadBall;
+    const passSwitches = commands.pass && !this.current.hasBall && !passHeads;
     if (commands.switchPlayer || passSwitches) {
       this.passReceiver = undefined;
       this.switchTo(this.closestToBall());
@@ -102,7 +113,7 @@ export class HumanController {
     player.setSprint(commands.sprint);
 
     if (commands.pass && !passSwitches) {
-      this.pass(direction);
+      this.pass(direction, passHeads);
     }
     this.shotCharge.chargeTime = this.feel.shotChargeTime;
     const power = this.shotCharge.update(
@@ -114,14 +125,37 @@ export class HumanController {
     if (power !== undefined) {
       player.shoot(undefined, power);
     }
+
+    // The shot button without the ball heads the next high ball that comes within reach.
+    this.headerPress.window = this.highBall.headerBufferTime;
+    if (commands.shoot && !player.hasBall) {
+      this.headerPress.press();
+    }
+    if (this.headerPress.waiting && player.header(this.aimAtGoal(direction), false)) {
+      this.headerPress.clear();
+    }
+    this.headerPress.tick(deltaTime);
+
     if (commands.tackle) {
-      // The goalkeeper throws themselves instead of tackling.
+      // The goalkeeper throws themselves instead of tackling. A high ball close by is taken
+      // with a bicycle kick, if the timing is right. Otherwise it is an ordinary tackle.
       if (player.role === PlayerRole.Goalkeeper) {
         player.dive();
-      } else {
+      } else if (!player.bicycleKick(this.aimAtGoal(direction))) {
         player.tackle();
       }
     }
+  }
+
+  /** Where the stick points, or at the middle of the goal the team attacks when it is let go. */
+  private aimAtGoal(stickDirection: Vec3): Vec3 {
+    if (stickDirection.x * stickDirection.x + stickDirection.z * stickDirection.z > 0.04) {
+      return stickDirection;
+    }
+
+    const own = this.current.position;
+    const goalX = (attackDirectionOf(this.team) * this.match.pitchLength) / 2;
+    return { x: goalX - own.x, y: 0, z: -own.z };
   }
 
   /** Gives the player back to the computer. Call when the person no longer plays. */
@@ -180,8 +214,11 @@ export class HumanController {
     return mates[index];
   }
 
-  /** Passes to the teammate the stick points at, or straight ahead if nobody is there. */
-  private pass(stickDirection: Vec3): void {
+  /**
+   * Passes to the teammate the stick points at, or straight ahead if nobody is there.
+   * With `header` the pass is a header of a high ball instead of a kick.
+   */
+  private pass(stickDirection: Vec3, header: boolean): void {
     const player = this.current;
     const pointing = stickDirection.x * stickDirection.x + stickDirection.z * stickDirection.z > 0.04;
     const wanted = pointing ? stickDirection : forwardOf(player.yaw);
@@ -196,18 +233,28 @@ export class HumanController {
 
     const target = mates[index];
     if (!target) {
-      player.pass();
+      if (header) {
+        player.header(wanted, true);
+      } else {
+        player.pass();
+      }
       return;
     }
 
     const theirs = target.position;
+    const toTarget = { x: theirs.x - own.x, y: 0, z: theirs.z - own.z };
     const hadBall = player.hasBall;
-    player.pass({ x: theirs.x - own.x, y: 0, z: theirs.z - own.z });
+    let passed: boolean;
+    if (header) {
+      passed = player.header(toTarget, true);
+    } else {
+      player.pass(toTarget);
+      passed = hadBall && !player.hasBall;
+    }
 
     // You become the one you pass to, so you can run to meet the ball.
     if (
-      hadBall &&
-      !player.hasBall &&
+      passed &&
       this.controls.switchOnPass >= 0.5 &&
       !this.match.isSteered(target)
     ) {

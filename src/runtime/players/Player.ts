@@ -1,10 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Group } from 'three/webgpu';
 import { playerBody } from '../../content/characters';
-import { keeperSettings, playerSettings } from '../../content/settings/player';
+import { highBallSettings, keeperSettings, playerSettings } from '../../content/settings/player';
 import { deltaAngle } from '../../core/camera/CameraFraming';
 import { PlayerRole } from '../../core/ai/AiTypes';
 import type { Vec3 } from '../../core/math/Vec3';
+import { inHighBallZone } from '../../core/players/HighBall';
 import { PlayerLogic } from '../../core/players/PlayerLogic';
 import {
   forwardOf,
@@ -61,6 +62,7 @@ export class Player implements BallHolder {
 
   private readonly feel;
   private readonly keeping;
+  private readonly highBall;
   private readonly ball: Ball;
   private readonly everyone: readonly Player[];
   private readonly body: RAPIER.RigidBody;
@@ -92,6 +94,7 @@ export class Player implements BallHolder {
   ) {
     this.feel = settings.values(playerSettings);
     this.keeping = settings.values(keeperSettings);
+    this.highBall = settings.values(highBallSettings);
     this.ball = ball;
     this.team = team;
     this.role = role;
@@ -235,6 +238,71 @@ export class Player implements BallHolder {
     this.logic.tryStartDive();
   }
 
+  /** True when a free ball is high and close enough to head right now. */
+  get canHeadBall(): boolean {
+    const look = this.highBall;
+    return (
+      !this.ball.holder &&
+      this.logic.canPlayHighBall &&
+      inHighBallZone(this.body.translation(), this.ball.position, {
+        minHeight: look.headerMinHeight,
+        maxHeight: look.headerMaxHeight,
+        reach: look.headerReach,
+      })
+    );
+  }
+
+  /** True when a free ball is high and close enough for a bicycle kick right now. Never for goalkeepers. */
+  get canBicycleKick(): boolean {
+    const look = this.highBall;
+    return (
+      this.role !== PlayerRole.Goalkeeper &&
+      !this.ball.holder &&
+      this.logic.canPlayHighBall &&
+      inHighBallZone(this.body.translation(), this.ball.position, {
+        minHeight: look.bicycleMinHeight,
+        maxHeight: look.bicycleMaxHeight,
+        reach: look.bicycleReach,
+      })
+    );
+  }
+
+  /**
+   * Heads a high ball in a direction: softly to a teammate, or hard as a shot.
+   * Returns false, and does nothing, when the ball is out of reach.
+   */
+  header(direction: Vec3, toTeammate: boolean): boolean {
+    if (!this.canHeadBall || !this.logic.tryHeader()) {
+      return false;
+    }
+
+    if (direction.x * direction.x + direction.z * direction.z >= 0.0001) {
+      this.currentYaw = yawOf(direction);
+    }
+    const speed = toTeammate ? this.highBall.headerPassSpeed : this.highBall.headerShotSpeed;
+    this.ball.kick(kickVelocity(this.currentYaw, speed, this.highBall.headerLift));
+    return true;
+  }
+
+  /**
+   * Throws the player backwards and kicks a high ball over their head in a direction.
+   * The player turns their back that way and lies on the ground for a moment afterwards.
+   * Returns false, and does nothing, when the ball is out of reach.
+   */
+  bicycleKick(direction: Vec3): boolean {
+    if (!this.canBicycleKick || !this.logic.tryBicycleKick()) {
+      return false;
+    }
+
+    const kickYaw =
+      direction.x * direction.x + direction.z * direction.z >= 0.0001
+        ? yawOf(direction)
+        : this.currentYaw + 180;
+    this.currentYaw = kickYaw + 180;
+    this.ball.kick(kickVelocity(kickYaw, this.highBall.bicycleSpeed, this.highBall.bicycleLift));
+    return true;
+  }
+
   /** Called by an opponent's tackle. Knocks this player down and sends the ball flying. */
   receiveTackle(direction: Vec3, knockSpeed: number): void {
     const hadBall = this.logic.hasBall;
@@ -297,6 +365,7 @@ export class Player implements BallHolder {
       diveDuration: this.keeping.diveDuration,
       diveCooldown: this.keeping.diveCooldown,
       stunDuration: this.feel.stunDuration,
+      bicycleKickDuration: this.highBall.bicycleDuration,
       ballPickupCooldown: this.feel.ballPickupCooldown,
     };
   }
@@ -342,6 +411,7 @@ export class Player implements BallHolder {
       }
 
       case PlayerState.Stunned:
+      case PlayerState.BicycleKick:
         flat = moveTowards(flat, { x: 0, y: 0, z: 0 }, feel.acceleration * deltaTime);
         break;
 

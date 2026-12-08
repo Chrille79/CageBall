@@ -1,6 +1,12 @@
 import { aiSettings } from '../../content/settings/match';
 import { keeperSettings, playerSettings } from '../../content/settings/player';
-import { AiAction, type AiDecision, type AiPlayerInfo, type AiSnapshot } from '../../core/ai/AiTypes';
+import {
+  AiAction,
+  PlayerRole,
+  type AiDecision,
+  type AiPlayerInfo,
+  type AiSnapshot,
+} from '../../core/ai/AiTypes';
 import { PlayerBrain } from '../../core/ai/PlayerBrain';
 import { attackDirectionOf } from '../../core/match/MatchFlow';
 import { ZERO, type Vec3 } from '../../core/math/Vec3';
@@ -41,6 +47,10 @@ export class AiController {
   private chargeStarts = false;
   private chargeTarget = 0;
   private chargeAim: Vec3 = ZERO;
+
+  /** What the computer has chosen to do with the high ball that is near it right now. */
+  private highBallPlan: AiDecision | undefined;
+  private highBallDistance = Infinity;
 
   constructor(
     settings: SettingsStore,
@@ -84,6 +94,9 @@ export class AiController {
     }
 
     this.updateCharge(deltaTime);
+    if (this.playHighBall()) {
+      return;
+    }
 
     this.timeToNextDecision -= deltaTime;
     if (this.timeToNextDecision > 0) {
@@ -91,14 +104,47 @@ export class AiController {
     }
 
     this.timeToNextDecision = this.tuning.reactionTime;
-    this.apply(
-      this.brain.decide(this.snapshot(), {
-        ...this.tuning,
-        // How far the goalkeeper reaches follows from how the dive itself is set up.
-        keeperDiveReach: this.keeping.diveDistance + this.keeping.saveReach,
-        keeperStandReach: this.feel.controlRadius * 0.8,
-      }),
-    );
+    this.apply(this.brain.decide(this.snapshot(), this.fullTuning()));
+  }
+
+  /**
+   * Heads or bicycle kicks a high ball that comes within reach. It is a reflex, so it does
+   * not wait for the next decision. The choice is made once per ball. A bicycle kick waits
+   * for the ball to be in the right place, and becomes a header if the ball starts to get
+   * away. Goalkeepers leave high balls to their hands. Returns true when the ball was played.
+   */
+  private playHighBall(): boolean {
+    const player = this.player;
+    const canHead = player.canHeadBall;
+    const canKick = player.canBicycleKick;
+    if (player.role === PlayerRole.Goalkeeper || (!canHead && !canKick)) {
+      this.highBallPlan = undefined;
+      this.highBallDistance = Infinity;
+      return false;
+    }
+
+    this.highBallPlan ??= this.brain.decideHighBall(this.snapshot(), this.fullTuning(), true);
+    const plan = this.highBallPlan;
+    const ball = this.match.ball.position;
+    const own = player.position;
+    const distance = Math.hypot(ball.x - own.x, ball.z - own.z);
+    const getsAway = distance > this.highBallDistance;
+    this.highBallDistance = distance;
+
+    let played = false;
+    if (plan.action === AiAction.BicycleKick) {
+      played = canKick
+        ? player.bicycleKick(plan.aim)
+        : getsAway && player.header(plan.aim, false);
+    } else {
+      played = player.header(plan.aim, plan.action === AiAction.HeadPass);
+    }
+
+    if (played) {
+      this.highBallPlan = undefined;
+      this.highBallDistance = Infinity;
+    }
+    return played;
   }
 
   /** Holds the shot button until the charge has reached what the brain asked for, then lets go. */
@@ -123,6 +169,15 @@ export class AiController {
   private cancelCharge(): void {
     this.charge.cancel();
     this.chargeStarts = false;
+  }
+
+  /** The AI settings, plus the reach that follows from how the dive itself is set up. */
+  private fullTuning() {
+    return {
+      ...this.tuning,
+      keeperDiveReach: this.keeping.diveDistance + this.keeping.saveReach,
+      keeperStandReach: this.feel.controlRadius * 0.8,
+    };
   }
 
   private snapshot(): AiSnapshot {

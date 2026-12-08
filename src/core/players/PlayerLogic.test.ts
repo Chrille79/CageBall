@@ -8,6 +8,7 @@ const TACKLE_COOLDOWN = 0.8;
 const DIVE_DURATION = 0.3;
 const DIVE_COOLDOWN = 1;
 const STUN_DURATION = 1;
+const BICYCLE_KICK_DURATION = 1.2;
 const PICKUP_COOLDOWN = 0.5;
 
 function create(): PlayerLogic {
@@ -17,6 +18,7 @@ function create(): PlayerLogic {
     diveDuration: DIVE_DURATION,
     diveCooldown: DIVE_COOLDOWN,
     stunDuration: STUN_DURATION,
+    bicycleKickDuration: BICYCLE_KICK_DURATION,
     ballPickupCooldown: PICKUP_COOLDOWN,
   });
 }
@@ -224,5 +226,77 @@ describe('PlayerLogic', () => {
 
     expect(player.state).toBe(PlayerState.Stunned);
     expect(ended.count).toBe(1);
+  });
+
+  describe('high balls', () => {
+    it('heads the ball when free, and not while holding the ball', () => {
+      const player = create();
+      const headers = counter(player.headed);
+
+      expect(player.tryHeader()).toBe(true);
+      expect(headers.count).toBe(1);
+      expect(player.state).toBe(PlayerState.Ready);
+
+      player.tick(PICKUP_COOLDOWN + 0.01);
+      player.tryTakeBall();
+      expect(player.tryHeader()).toBe(false);
+      expect(headers.count).toBe(1);
+    });
+
+    it('cannot take or head the ball again right after heading it', () => {
+      const player = create();
+      player.tryHeader();
+
+      expect(player.tryTakeBall()).toBe(false);
+      expect(player.tryHeader()).toBe(false);
+      player.tick(PICKUP_COOLDOWN + 0.01);
+      expect(player.tryHeader()).toBe(true);
+    });
+
+    it('lies on the ground after a bicycle kick and gets up when it is over', () => {
+      const player = create();
+      const kicks = counter(player.bicycleKicked);
+      const ended = counter(player.bicycleKickEnded);
+      const recovered = counter(player.recovered);
+
+      expect(player.tryBicycleKick()).toBe(true);
+      expect(kicks.count).toBe(1);
+      expect(player.state).toBe(PlayerState.BicycleKick);
+      expect(player.canMove).toBe(false);
+      expect(player.canTakeBall).toBe(false);
+      expect(player.tryHeader()).toBe(false);
+      expect(player.tryBicycleKick()).toBe(false);
+
+      player.tick(BICYCLE_KICK_DURATION - 0.01);
+      expect(player.state).toBe(PlayerState.BicycleKick);
+      player.tick(0.02);
+      expect(player.state).toBe(PlayerState.Ready);
+      expect(ended.count).toBe(1);
+      expect(recovered.count).toBe(0);
+    });
+
+    it('ends the bicycle kick when tackled on the ground', () => {
+      const player = create();
+      const ended = counter(player.bicycleKickEnded);
+      player.tryBicycleKick();
+
+      expect(player.receiveTackle()).toBe(true);
+      expect(player.state).toBe(PlayerState.Stunned);
+      expect(ended.count).toBe(1);
+    });
+
+    it('cannot play a high ball while tackling, diving or knocked down', () => {
+      const tackling = create();
+      tackling.tryStartTackle();
+      const diving = create();
+      diving.tryStartDive();
+      const down = create();
+      down.receiveTackle();
+
+      for (const player of [tackling, diving, down]) {
+        expect(player.tryHeader()).toBe(false);
+        expect(player.tryBicycleKick()).toBe(false);
+      }
+    });
   });
 });

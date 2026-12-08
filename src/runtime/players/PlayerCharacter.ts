@@ -7,7 +7,11 @@ import {
 } from 'three/webgpu';
 import { character, type AnimationName } from '../../content/characters';
 import type { Rgb } from '../../content/palette';
-import { playerSettings, playerAnimationSettings } from '../../content/settings/player';
+import {
+  highBallSettings,
+  playerAnimationSettings,
+  playerSettings,
+} from '../../content/settings/player';
 import { PlayerRole } from '../../core/ai/AiTypes';
 import { smoothDamp } from '../../core/camera/CameraFraming';
 import { forwardOf } from '../../core/players/PlayerMotion';
@@ -22,6 +26,8 @@ type Pose =
   | 'pass'
   | 'shoot'
   | 'tackle'
+  | 'header'
+  | 'bicycleKick'
   | 'dive'
   | 'keeperCatch'
   | 'keeperMiss'
@@ -36,6 +42,8 @@ const POSES: readonly Pose[] = [
   'pass',
   'shoot',
   'tackle',
+  'header',
+  'bicycleKick',
   'dive',
   'keeperCatch',
   'keeperMiss',
@@ -54,6 +62,12 @@ const CATCH_EXIT_POINT = 0.9;
 /** The goalkeeper stops looking sad and starts running when moving this part of full jog speed. */
 const MISS_BREAK_SPEED = 0.5;
 
+/** A header clip, and where in it the head meets the ball, in seconds. */
+interface HeaderVariant {
+  readonly action: AnimationAction;
+  readonly contact: number;
+}
+
 /** A tackle clip, and how much later in it than in the first one the body reaches the ground. */
 interface TackleVariant {
   readonly action: AnimationAction;
@@ -62,20 +76,24 @@ interface TackleVariant {
 
 /**
  * Shows the character for one player and plays its animations from what the player does:
- * running every way, pass, shot, tackle, the goalkeeper's dive, catch and conceded goals,
- * and getting knocked down and up again.
+ * running every way, pass, shot, tackle, headers, bicycle kicks, the goalkeeper's dive,
+ * catch and conceded goals, and getting knocked down and up again.
  * It only shows things. It never changes how the player moves or plays.
  */
 export class PlayerCharacter {
   readonly player: Player;
   private readonly timing;
   private readonly feel;
+  private readonly highBall;
   private readonly mixer: AnimationMixer;
   private readonly idle: AnimationAction;
   private readonly steps: Record<Step, AnimationAction>;
   private readonly moves: Record<MovePose, AnimationAction>;
   private readonly dives: { left: AnimationAction; right: AnimationAction };
   private readonly tackles: readonly TackleVariant[];
+  private readonly headers: readonly HeaderVariant[];
+  /** Where in the playing header clip the head meets the ball. */
+  private headerContact = 0;
   private readonly isKeeper: boolean;
   private readonly weights = Object.fromEntries(POSES.map((pose) => [pose, 0])) as Record<
     Pose,
@@ -102,6 +120,7 @@ export class PlayerCharacter {
     this.player = player;
     this.timing = settings.values(playerAnimationSettings);
     this.feel = settings.values(playerSettings);
+    this.highBall = settings.values(highBallSettings);
     this.weights.locomotion = 1;
 
     const model = assets.create(teamColor);
@@ -139,10 +158,16 @@ export class PlayerCharacter {
       delay: (groundTimes[index] ?? firstGroundTime) - firstGroundTime,
     }));
 
+    this.headers = [
+      { action: action('header', false), contact: character.contactTimes.header },
+      { action: action('header2', false), contact: character.contactTimes.header2 },
+    ];
     this.moves = {
       pass: action('pass', false),
       shoot: action('shoot', false),
       tackle: this.tackles[0]!.action,
+      header: this.headers[0]!.action,
+      bicycleKick: action('bicycleKick', false),
       dive: this.dives.left,
       keeperCatch: action('keeperCatch', false),
       keeperMiss: action('keeperMiss', false),
@@ -166,6 +191,24 @@ export class PlayerCharacter {
       // A tackle can also end by being knocked down. Then the fall is already playing.
       if (logic.state === PlayerState.Ready) {
         this.show('locomotion', this.timing.tackleRecoverTime, 0);
+      }
+    });
+    logic.headed.subscribe(() => {
+      const header = this.headers[Math.floor(Math.random() * this.headers.length)] ?? this.headers[0]!;
+      this.useMove('header', header.action);
+      this.headerContact = header.contact;
+      this.show(
+        'header',
+        this.timing.headerFadeTime,
+        Math.max(0, header.contact - this.timing.headerLead),
+      );
+    });
+    logic.bicycleKicked.subscribe(() =>
+      this.show('bicycleKick', this.timing.bicycleFadeTime, this.bicycleStart()),
+    );
+    logic.bicycleKickEnded.subscribe(() => {
+      if (logic.state === PlayerState.Ready) {
+        this.backOnFeet(this.timing.bicycleRecoverTime);
       }
     });
     logic.diveStarted.subscribe(() => {
@@ -237,6 +280,11 @@ export class PlayerCharacter {
     this.moves.shoot.timeScale = timing.shootPlaySpeed;
     this.moves.tackle.timeScale = timing.tacklePlaySpeed;
     this.moves.dive.timeScale = timing.divePlaySpeed;
+    this.moves.header.timeScale = timing.headerPlaySpeed;
+    // The rest of the bicycle kick, getting up included, fits the time the player stays down.
+    const kick = this.moves.bicycleKick.getClip().duration;
+    this.moves.bicycleKick.timeScale =
+      (kick - this.bicycleStart()) / Math.max(this.highBall.bicycleDuration, 0.05);
     this.moves.keeperCatch.timeScale = timing.catchPlaySpeed;
     this.moves.keeperMiss.timeScale = timing.missPlaySpeed;
     this.moves.stunned.timeScale = timing.stunPlaySpeed;
@@ -248,6 +296,12 @@ export class PlayerCharacter {
     if (this.pose === 'pass' || this.pose === 'shoot') {
       if (this.hasPlayed(this.moves[this.pose], timing.kickExitPoint)) {
         this.show('locomotion', timing.kickExitTime, 0);
+      }
+    } else if (this.pose === 'header') {
+      const header = this.moves.header;
+      const doneAt = this.headerContact + timing.headerHoldTime * timing.headerPlaySpeed;
+      if (header.time >= Math.min(doneAt, header.getClip().duration)) {
+        this.show('locomotion', timing.headerFadeTime, 0);
       }
     } else if (this.pose === 'keeperCatch') {
       if (this.hasPlayed(this.moves.keeperCatch, CATCH_EXIT_POINT)) {
@@ -319,6 +373,11 @@ export class PlayerCharacter {
     for (const step of STEPS) {
       this.stepWeights[step] += (wanted[step] - this.stepWeights[step]) * follow;
     }
+  }
+
+  /** Where in the clip the bicycle kick starts, a little before the foot meets the ball. */
+  private bicycleStart(): number {
+    return Math.max(0, character.contactTimes.bicycleKick - this.timing.bicycleLead);
   }
 
   /** Which tackle to show: the one set in the settings, or a random one. */
