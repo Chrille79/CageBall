@@ -113,8 +113,13 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
     people = teamSelect.picks().map(({ device, team }) => {
       const input = new PlayerInput(window, settings, device);
       const controller = new HumanController(settings, input, camera.camera, match, team);
-      const marker = new ControlMarker(settings, controller, match.teamOf(team).color);
-      scene.add(marker.mesh);
+      const marker = new ControlMarker(
+        settings,
+        controller,
+        match.teamOf(team).color,
+        camera.camera,
+      );
+      scene.add(marker.mesh, marker.sprintBar);
       return { input, controller, marker };
     });
     humans.push(...people.map((person) => person.controller));

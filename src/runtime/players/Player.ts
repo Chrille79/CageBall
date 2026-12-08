@@ -14,6 +14,7 @@ import {
   yawOf,
 } from '../../core/players/PlayerMotion';
 import { PlayerState } from '../../core/players/PlayerState';
+import { Stamina, type StaminaTimings } from '../../core/players/Stamina';
 import type { PlayerTimings } from '../../core/players/PlayerTimings';
 import type { SettingsStore } from '../../core/settings/Settings';
 import type { Team } from '../../core/Team';
@@ -40,6 +41,9 @@ const DEGREES_TO_RADIANS = Math.PI / 180;
 export class Player implements BallHolder {
   /** The player's rules and state. Subscribe to its events for sound and effects. */
   readonly logic: PlayerLogic;
+
+  /** The sprint bar. Sprinting drains it, resting fills it. */
+  readonly stamina: Stamina;
 
   readonly team: Team;
 
@@ -109,6 +113,7 @@ export class Player implements BallHolder {
 
     this.logic = new PlayerLogic(this.timings());
     this.logic.ballLost.subscribe(() => this.ball.releaseFrom(this));
+    this.stamina = new Stamina(this.staminaTimings());
 
     physics.beforeStep.subscribe((deltaTime) => this.step(deltaTime));
     physics.afterStep.subscribe(() => this.rememberPose());
@@ -228,6 +233,7 @@ export class Player implements BallHolder {
     this.logic.dropBall();
     this.moveInput = { x: 0, y: 0, z: 0 };
     this.sprint = false;
+    this.stamina.refill();
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setTranslation(position, true);
     this.currentYaw = yaw;
@@ -271,10 +277,28 @@ export class Player implements BallHolder {
     };
   }
 
+  private staminaTimings(): StaminaTimings {
+    return {
+      sprintTime: this.feel.sprintTime,
+      refillTime: this.feel.sprintRefillTime,
+      refillDelay: this.feel.sprintRefillDelay,
+      restartLevel: this.feel.sprintRestartLevel,
+    };
+  }
+
   private step(deltaTime: number): void {
     const feel = this.feel;
     this.logic.timings = this.timings();
     this.logic.tick(deltaTime);
+
+    // Only running with sprint held uses up the bar: standing still or tackling rests.
+    const move = this.moveInput;
+    const running = move.x * move.x + move.z * move.z > 0.01;
+    this.stamina.timings = this.staminaTimings();
+    const sprinting = this.stamina.tick(
+      deltaTime,
+      this.sprint && running && this.logic.state === PlayerState.Ready,
+    );
 
     const velocity = this.body.linvel();
     let flat: Vec3 = { x: velocity.x, y: 0, z: velocity.z };
@@ -298,7 +322,7 @@ export class Player implements BallHolder {
         break;
 
       default: {
-        let speed = this.sprint ? feel.sprintSpeed : feel.walkSpeed;
+        let speed = sprinting ? feel.sprintSpeed : feel.walkSpeed;
         if (this.logic.hasBall) {
           speed *= feel.ballCarrySpeedFactor;
         }

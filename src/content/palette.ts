@@ -41,6 +41,9 @@ export const palette = {
   skyGround: [0.02, 0.04, 0.1],
   cityGlowA: [0.05, 0.55, 0.6],
   cityGlowB: [0.6, 0.1, 0.5],
+
+  sprintBar: [1.2, 1.1, 0.6],
+  sprintBarEmpty: [1.6, 0.15, 0.1],
 } as const satisfies Record<string, Rgb>;
 
 /** The net of the goals: a fine hexagon mesh drawn with the same technique as the energy field. */

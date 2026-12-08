@@ -10,7 +10,7 @@ export const playerSettings = defineSettings('player', 'Spelare', {
     description: 'Hur fort spelaren springer utan sprint, i meter per sekund.',
     min: 2,
     max: 15,
-    default: 7,
+    default: 8.5,
     step: 0.1,
   },
   sprintSpeed: {
@@ -20,6 +20,40 @@ export const playerSettings = defineSettings('player', 'Spelare', {
     max: 25,
     default: 11,
     step: 0.1,
+  },
+  sprintTime: {
+    label: 'Sprintens längd',
+    description:
+      'Hur många sekunder spelaren orkar sprinta med full mätare. Sedan är det slut på kraften och spelaren springer vanligt.',
+    min: 0.5,
+    max: 15,
+    default: 3,
+    step: 0.1,
+  },
+  sprintRefillTime: {
+    label: 'Vila tills full mätare',
+    description:
+      'Hur många sekunder det tar för en tom sprintmätare att fyllas helt igen när spelaren inte sprintar.',
+    min: 0.5,
+    max: 20,
+    default: 6,
+    step: 0.1,
+  },
+  sprintRefillDelay: {
+    label: 'Paus innan mätaren fylls',
+    description:
+      'Hur länge spelaren måste sluta sprinta innan mätaren börjar fyllas igen, i sekunder.',
+    min: 0,
+    max: 3,
+    default: 0.5,
+  },
+  sprintRestartLevel: {
+    label: 'Kraft som behövs efter slut',
+    description:
+      'När mätaren har tagit slut måste den fyllas så här mycket innan spelaren kan sprinta igen. 0,3 = 30 procent. 0 = direkt.',
+    min: 0,
+    max: 1,
+    default: 0.3,
   },
   acceleration: {
     label: 'Acceleration',

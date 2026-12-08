@@ -223,6 +223,21 @@ export const markerSettings = defineSettings('marker', 'Ringen runt din spelare'
     max: 1.5,
     default: 0.35,
   },
+  sprintBarGap: {
+    label: 'Sprintmätarens avstånd',
+    description:
+      'Hur långt utanför ringen sprintmätaren ligger, i meter. Mätaren är bågen som krymper när du sprintar och syns bara när den inte är full.',
+    min: 0,
+    max: 1,
+    default: 0.06,
+  },
+  sprintBarThickness: {
+    label: 'Sprintmätarens tjocklek',
+    description: 'Hur tjock sprintmätarens båge är, i meter.',
+    min: 0.01,
+    max: 0.5,
+    default: 0.08,
+  },
 });
 
 /** The arrow at the edge of the screen that points at your player when it is outside the picture. */
