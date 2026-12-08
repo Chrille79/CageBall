@@ -1,8 +1,20 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Mesh, MeshStandardNodeMaterial, SphereGeometry, Vector3, type Node } from 'three/webgpu';
-import { color, dot, float, max, mix, normalize, positionLocal, smoothstep, vec3 } from 'three/tsl';
+import {
+  color,
+  dot,
+  float,
+  max,
+  min,
+  mix,
+  normalize,
+  positionLocal,
+  smoothstep,
+  step,
+  vec3,
+} from 'three/tsl';
 import { palette } from '../../content/palette';
-import { ballSettings } from '../../content/settings/ball';
+import { ballLookSettings, ballSettings } from '../../content/settings/ball';
 import type { ArenaSurfaceKind } from '../../core/arena/ArenaSurfaceKind';
 import { BallBounceTracker } from '../../core/ball/BallBounceTracker';
 import type { BounceInfo } from '../../core/ball/BounceInfo';
@@ -11,7 +23,7 @@ import type { SettingsStore } from '../../core/settings/Settings';
 import { Signal } from '../../core/Signal';
 import { BALL_COLLISION_GROUPS } from '../physics/collisionGroups';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
-import { surfaceColor } from '../settings/settingUniforms';
+import { glowColor, settingUniforms, surfaceColor } from '../settings/settingUniforms';
 
 /** One bounce of the ball: how hard it was, where it happened and which way the surface faces. */
 export interface BallBounce {
@@ -71,7 +83,7 @@ export class Ball {
     this.physics = physics;
     this.surfaceOf = surfaceOf;
 
-    this.mesh = new Mesh(new SphereGeometry(1, 32, 20), createBallMaterial());
+    this.mesh = new Mesh(new SphereGeometry(1, 32, 20), createBallMaterial(settings));
     this.mesh.name = 'Ball';
     this.mesh.castShadow = true;
 
@@ -266,29 +278,77 @@ export class Ball {
   }
 }
 
-/** A white ball with dark round patches, so that it is easy to see how it spins. */
-function createBallMaterial(): MeshStandardNodeMaterial {
-  // The twelve corners of an icosahedron: evenly spread directions for the patches.
+/**
+ * A ball of hexagons and pentagons, like a classic football: white hexagons, dark pentagons
+ * and a seam between them that can glow like the energy field. Drawn by a shader, so the
+ * pattern is sharp at any size and turns with the ball.
+ */
+function createBallMaterial(settings: SettingsStore): MeshStandardNodeMaterial {
+  const look = settingUniforms(settings, ballLookSettings);
+
+  // The twelve corners of an icosahedron are the middles of the pentagons,
+  // and the middles of its twenty sides are the middles of the hexagons.
   const t = (1 + Math.sqrt(5)) / 2;
-  const corners = [
+  const corners: (readonly [number, number, number])[] = [
     [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
     [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
     [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1],
-  ] as const;
-
-  const direction = normalize(positionLocal);
-  let closest: Node<'float'> = float(-1);
-  for (const [x, y, z] of corners) {
+  ];
+  const unit = ([x, y, z]: readonly [number, number, number]) => {
     const size = Math.hypot(x, y, z);
-    closest = max(closest, dot(direction, vec3(x / size, y / size, z / size)));
+    return vec3(x / size, y / size, z / size);
+  };
+  const areNeighbors = (a: number, b: number): boolean => {
+    const [ax, ay, az] = corners[a] ?? [0, 0, 0];
+    const [bx, by, bz] = corners[b] ?? [0, 0, 0];
+    return Math.abs(Math.hypot(ax - bx, ay - by, az - bz) - 2) < 0.001;
+  };
+
+  const pentagons = corners.map(unit);
+  const hexagons: Node<'vec3'>[] = [];
+  for (let a = 0; a < corners.length; a++) {
+    for (let b = a + 1; b < corners.length; b++) {
+      for (let c = b + 1; c < corners.length; c++) {
+        if (areNeighbors(a, b) && areNeighbors(b, c) && areNeighbors(a, c)) {
+          const [ax, ay, az] = corners[a] ?? [0, 0, 0];
+          const [bx, by, bz] = corners[b] ?? [0, 0, 0];
+          const [cx, cy, cz] = corners[c] ?? [0, 0, 0];
+          hexagons.push(unit([ax + bx + cx, ay + by + cy, az + bz + cz]));
+        }
+      }
+    }
   }
 
-  const patch = smoothstep(0.9, 0.915, closest);
+  // Every point of the ball belongs to the closest middle. Where the closest
+  // and the second closest are equally near, two patches meet: that is the seam.
+  const direction = normalize(positionLocal);
+  let closest: Node<'float'> = float(-1);
+  let second: Node<'float'> = float(-1);
+  let closestPentagon: Node<'float'> = float(-1);
+  const consider = (middle: Node<'vec3'>): Node<'float'> => {
+    const nearness = dot(direction, middle);
+    second = max(second, min(closest, nearness));
+    closest = max(closest, nearness);
+    return nearness;
+  };
+  for (const middle of pentagons) {
+    closestPentagon = max(closestPentagon, consider(middle));
+  }
+  for (const middle of hexagons) {
+    consider(middle);
+  }
+
+  const gap = (closest as Node<'float'>).sub(second);
+  const seam = float(1).sub(smoothstep(look.seamWidth, look.seamWidth.add(0.004), gap));
+  const pentagon = step((closest as Node<'float'>).sub(0.0001), closestPentagon);
+
   const material = new MeshStandardNodeMaterial({ roughness: 0.4, metalness: 0 });
-  material.colorNode = mix(
+  const patches = mix(
     color(surfaceColor(palette.ball)),
     color(surfaceColor(palette.ballPatch)),
-    patch,
+    pentagon,
   );
+  material.colorNode = mix(patches, color(surfaceColor(palette.ballSeam)), seam);
+  material.emissiveNode = color(glowColor(palette.ballSeamGlow)).mul(seam).mul(look.seamGlow);
   return material;
 }

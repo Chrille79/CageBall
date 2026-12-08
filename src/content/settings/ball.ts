@@ -94,3 +94,25 @@ export const ballSettings = defineSettings('ball', 'Boll', {
     step: 1,
   },
 });
+
+/** How the ball looks. Its pattern is hexagons and pentagons, like a classic football. */
+export const ballLookSettings = defineSettings('ballLook', 'Bollen – utseende', {
+  seamWidth: {
+    label: 'Sömmarnas bredd',
+    description:
+      'Hur breda linjerna mellan bollens hexagoner är. 0 = inga linjer alls.',
+    min: 0,
+    max: 0.08,
+    default: 0.012,
+    step: 0.001,
+  },
+  seamGlow: {
+    label: 'Sömmarnas glöd',
+    description:
+      'Hur starkt linjerna mellan hexagonerna lyser, i samma färg som energifältet. 0 = vanliga mörka linjer.',
+    min: 0,
+    max: 4,
+    default: 0.6,
+    step: 0.05,
+  },
+});

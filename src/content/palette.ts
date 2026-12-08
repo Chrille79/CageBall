@@ -29,6 +29,8 @@ export const palette = {
 
   ball: [0.95, 0.95, 0.95],
   ballPatch: [0.08, 0.09, 0.12],
+  ballSeam: [0.05, 0.06, 0.09],
+  ballSeamGlow: [0.2, 1.6, 1.4],
 
   floodlight: [1, 0.87, 0.7],
   nightSkyLight: [0.42, 0.55, 1],
