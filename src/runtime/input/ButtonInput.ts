@@ -4,6 +4,8 @@ export const GamepadButton = {
   B: 1,
   X: 2,
   Y: 3,
+  LeftBumper: 4,
+  RightTrigger: 7,
   View: 8,
   Menu: 9,
 } as const;
