@@ -57,9 +57,16 @@ describe('TeamLobby', () => {
     expect(lobby.seats[1]?.team).toBeUndefined();
   });
 
+  it('can start a computer-only match when nobody has joined', () => {
+    const lobby = new TeamLobby(4, 3);
+    expect(lobby.canStart).toBe(true);
+    expect(lobby.computerOnly).toBe(true);
+    lobby.join('a');
+    expect(lobby.computerOnly).toBe(false);
+  });
+
   it('can start when everyone has picked a team', () => {
     const lobby = new TeamLobby(4, 3);
-    expect(lobby.canStart).toBe(false);
     lobby.join('a');
     lobby.join('b');
     lobby.move('a', -1);
@@ -74,7 +81,7 @@ describe('TeamLobby', () => {
     lobby.move('a', 1);
     lobby.leave('a');
     expect(lobby.seats).toEqual([]);
-    expect(lobby.canStart).toBe(false);
+    expect(lobby.computerOnly).toBe(true);
   });
 
   it('tells listeners about every change, and only about changes', () => {

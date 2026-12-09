@@ -32,9 +32,14 @@ export class TeamLobby {
     return this.people;
   }
 
-  /** True when at least one person has joined and nobody is left in the middle. */
+  /** True when nobody is left in the middle. With nobody at all, the computer plays both teams. */
   get canStart(): boolean {
-    return this.people.length > 0 && this.people.every((seat) => seat.team !== undefined);
+    return this.people.every((seat) => seat.team !== undefined);
+  }
+
+  /** True when nobody has joined: a match started now is the computer against itself. */
+  get computerOnly(): boolean {
+    return this.people.length === 0;
   }
 
   has(device: string): boolean {

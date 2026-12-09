@@ -28,6 +28,6 @@ export const lobbyTexts = {
   howToJoin: 'Gå med: A på handkontrollen eller J på tangentbordet',
   howToPick: 'Välj lag: vänster eller höger · Lämna: B eller K',
   howToStart: 'Starta matchen: Y på handkontrollen eller R',
-  nobodyYet: 'Ingen har gått med än',
+  nobodyYet: 'Ingen har gått med än. Tryck Y eller R för en match där datorn spelar mot sig själv',
   pickFirst: 'Alla måste välja lag innan matchen kan starta',
 } as const;
