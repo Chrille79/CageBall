@@ -71,8 +71,7 @@ export class Match implements AiMatchView {
         into.push(player);
         everyone.push(player);
         this.group.add(player.root);
-        const characterId = def.lineup[index % def.lineup.length] ?? 'ty';
-        this.figures.push(new PlayerCharacter(characters, characterId, player, settings, def.color));
+        this.figures.push(new PlayerCharacter(characters, slot.character, player, settings, def.color));
         const seed = aiSeed + index + (team === Team.Home ? 0 : 1000);
         this.computers.set(player, new AiController(settings, physics, this, player, seed));
       });

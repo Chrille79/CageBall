@@ -60,7 +60,9 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   const [{ renderer, backend }, physics, characters] = await Promise.all([
     createRenderer(canvas),
     PhysicsWorld.create(),
-    CharacterAssets.load([...fixture.home.lineup, ...fixture.away.lineup]),
+    CharacterAssets.load(
+      [...fixture.home.formation, ...fixture.away.formation].map((slot) => slot.character),
+    ),
   ]);
   renderer.shadowMap.enabled = true;
 
