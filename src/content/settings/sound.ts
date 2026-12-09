@@ -81,9 +81,9 @@ export const soundPitchSettings = defineSettings('soundPitch', 'Ljud – tonhöj
   header: pitch('Nick', 'en nick', 1.15),
   bicycleKick: pitch('Cykelspark', 'en cykelspark', 0.9),
   save: pitch('Räddning', 'en målvaktsräddning'),
-  tackle: pitch('Tackling', 'när någon blir tacklad omkull', 0.65),
+  tackle: pitch('Tackling', 'när någon blir tacklad omkull'),
   bounce: pitch('Studs', 'bollen när den studsar mot plan, sarg och mål'),
-  energyField: pitch('Energifältet', 'bollen när den träffar energifältet', 0.75),
+  energyField: pitch('Energifältet', 'bollen när den träffar energifältet'),
   goal: pitch('Mål', 'ett mål'),
   whistle: pitch('Visselpipa', 'domarens visselpipa'),
 });

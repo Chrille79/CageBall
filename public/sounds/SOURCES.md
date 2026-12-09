@@ -21,5 +21,12 @@ Every file here was cut from a longer download with `tools/cut-sound.py`.
 | whistle-short.wav | freesound_community-metal-whistle-6121.mp3 | `--start 0.75 --length 0.62 --fade 0.12` |
 | whistle-long.wav | freesound_community-metal-whistle-6121.mp3 | `--start 12.7 --length 0.95 --fade 0.15` |
 | whistle-pip.wav | freesound_community-metal-whistle-6121.mp3 | `--start 15.6 --length 0.22 --fade 0.06` |
+| energy-field-1.wav | freesound_community-electric_zap_001-6374.mp3 | `--start 0 --length 0.3 --fade 0.12` |
+| energy-field-2.wav | freesound_community-electric_zap_001-6374.mp3 | `--start 0.27 --length 0.3 --fade 0.12` |
+| energy-field-3.wav | freesound_community-electric_zap_001-6374.mp3 | `--start 0.5 --length 0.28 --fade 0.12` |
+| tackle.wav | universfield-character-fall-impact-250069.mp3 | `--start 0 --length 0.55 --fade 0.15` |
+| goal-1.wav | jonathanslattermusic-football-commentator-with-fx-what-an-amazing-shot-534994.mp3 | `--start 0 --length 5.2 --fade 0.4` |
+| goal-2.wav | jonathanslattermusic-football-commentator-with-fx-that-is-nothing-but-incredible-546898.mp3 | `--start 0 --length 4.2 --fade 0.4` |
+| goal-3.wav | jonathanslattermusic-football-commentator-with-fx-oh-what-a-sweet-strike-546900.mp3 | `--start 0 --length 4.0 --fade 0.4` |
 
 The bounce recording has sound on the right channel only; the tool mixes it so it is heard in both ears.

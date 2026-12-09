@@ -26,13 +26,17 @@ export const soundFiles = {
   /** The goalkeeper stops a shot. */
   save: ['./sounds/impact.wav'],
   /** Someone gets knocked down by a tackle. */
-  tackle: ['./sounds/impact.wav'],
+  tackle: ['./sounds/tackle.wav'],
   /** The ball bounces on the pitch, the boards or the goal. */
   bounce: ['./sounds/bounce-1.wav', './sounds/bounce-2.wav'],
-  /** The ball hits the energy field. Waiting for a proper electric zap. */
-  energyField: ['./sounds/bounce-1.wav', './sounds/bounce-2.wav'],
-  /** Waiting for a big goal sound. */
-  goal: [],
+  /** The ball hits the energy field: an electric zap. */
+  energyField: [
+    './sounds/energy-field-1.wav',
+    './sounds/energy-field-2.wav',
+    './sounds/energy-field-3.wav',
+  ],
+  /** A commentator cheering the goal. */
+  goal: ['./sounds/goal-1.wav', './sounds/goal-2.wav', './sounds/goal-3.wav'],
   /** Kickoff. */
   whistleShort: ['./sounds/whistle-short.wav'],
   /** Half time, and the last of the three at the final whistle. */
