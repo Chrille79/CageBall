@@ -16,6 +16,9 @@ import { readArenaDimensions } from './arena/arenaDimensions';
 import { ArenaVisuals } from './arena/ArenaVisuals';
 import { EnergyFieldEffects } from './arena/EnergyFieldEffects';
 import { MatchEffects } from './effects/MatchEffects';
+import { GoalReplay } from './replay/GoalReplay';
+import { ReplayRecorder } from './replay/ReplayRecorder';
+import { ReplayWipe } from './replay/ReplayWipe';
 import { Ball } from './ball/Ball';
 import { MatchCamera } from './camera/MatchCamera';
 import { MatchHud } from './hud/MatchHud';
@@ -154,6 +157,26 @@ export async function startGame(
   sounds.listenTo(match, ball);
   const effects = new MatchEffects(settings, match, ball, picture);
 
+  // Replays record how everything looks and show it again after a goal.
+  const recorder = new ReplayRecorder(ball.mesh, match.figures);
+  sounds.played.subscribe(({ name, loudness }) => {
+    // The cheering and the whistle belong to the real moment, not to the replay.
+    if (name !== 'goal' && !name.startsWith('whistle')) {
+      recorder.recordSound(name, loudness);
+    }
+  });
+  ball.energyFieldHit.subscribe(({ info, point }) => recorder.recordFieldHit(point, info.strength));
+  const replay = new GoalReplay(
+    settings,
+    match,
+    recorder,
+    camera.camera,
+    new ReplayWipe(overlay),
+    sounds,
+    fieldEffects,
+  );
+  replay.playbackStarted.subscribe(() => hud.hideBanner());
+
   // The arena is rebuilt at most once per frame, however many sliders moved.
   let collidersAreStale = true;
   let visualsAreStale = true;
@@ -193,7 +216,9 @@ export async function startGame(
     // Starts the match from the team screen. During a match it is a new kickoff,
     // and after the final whistle it leads back to the team screen.
     onPress: () => {
-      if (teamSelect.open) {
+      if (replay.freezesMatch) {
+        replay.skip();
+      } else if (teamSelect.open) {
         startMatch();
       } else if (match.flow.phase === MatchPhase.Finished) {
         openTeamSelect();
@@ -233,20 +258,34 @@ export async function startGame(
     input.update();
     sounds.update();
     teamSelect.update();
-    for (const person of people) {
-      person.controller.update(gameTime);
-    }
     rebuildArena();
-    const blend = physics.advance(gameTime);
-    ball.updateVisual(blend);
-    match.updateVisuals(blend, gameTime);
+    // During a replay the match stands still, and the replay shows the recording instead.
+    if (!replay.freezesMatch) {
+      recorder.advance(gameTime);
+      for (const person of people) {
+        person.controller.update(gameTime);
+      }
+      const blend = physics.advance(gameTime);
+      ball.updateVisual(blend);
+      match.updateVisuals(blend, gameTime);
+      recorder.capture();
+    }
+    replay.update(frameTime);
     for (const person of people) {
       person.marker.update(frameTime);
+      // The ring and the sprint bar belong to the match, not to the replay.
+      person.marker.mesh.visible = !replay.showsReplay;
+      if (replay.showsReplay) {
+        person.marker.sprintBar.visible = false;
+      }
     }
     fieldEffects.update(elapsed);
-    camera.update(frameTime);
-    effects.shakeCamera(camera.camera);
+    if (!replay.showsReplay) {
+      camera.update(frameTime);
+      effects.shakeCamera(camera.camera);
+    }
     sky.follow(camera.camera);
+    hud.peopleHidden = replay.showsReplay;
     hud.update(elapsed);
     picture.render();
   });

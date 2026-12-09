@@ -13,6 +13,10 @@ export const matchTexts = {
   firstHalf: '1:a halvlek',
   secondHalf: '2:a halvlek',
   playAgain: 'Tryck Y på handkontrollen eller R för ny match',
+  /** On the sign that sweeps over the screen before and after a replay, and in the corner during it. */
+  replay: 'REPRIS',
+  /** Under the word in the corner during a replay. */
+  skipReplay: 'Y eller R: hoppa över',
 } as const;
 
 /** The words on the screen where people pick teams. */

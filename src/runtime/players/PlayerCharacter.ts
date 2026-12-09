@@ -58,6 +58,12 @@ type Step = 'jog' | 'jogBackward' | 'jogLeft' | 'jogRight';
 
 const STEPS: readonly Step[] = ['jog', 'jogBackward', 'jogLeft', 'jogRight'];
 
+/**
+ * In a replay, two recorded frames whose clip times are further apart than this, in seconds,
+ * are not blended: the clip has started over or looped in between.
+ */
+const MAX_BLENDED_TIME_JUMP = 0.25;
+
 /** When a movement this far through its clip has played, it hands over to standing and running. */
 const CATCH_EXIT_POINT = 0.9;
 
@@ -88,6 +94,8 @@ export class PlayerCharacter {
   private readonly feel;
   private readonly highBall;
   private readonly mixer: AnimationMixer;
+  /** Every clip the figure can show, in the order they were made. Used to record the pose for replays. */
+  private readonly actions: AnimationAction[] = [];
   private readonly idle: AnimationAction;
   private readonly steps: Record<Step, AnimationAction>;
   private readonly moves: Record<MovePose, AnimationAction>;
@@ -153,6 +161,7 @@ export class PlayerCharacter {
       created.clampWhenFinished = true;
       created.setEffectiveWeight(0);
       created.play();
+      this.actions.push(created);
       return created;
     };
 
@@ -263,6 +272,42 @@ export class PlayerCharacter {
     } else {
       this.missPending = true;
     }
+  }
+
+  /** How many numbers `recordPose` writes. */
+  get poseSize(): number {
+    return this.actions.length * 2;
+  }
+
+  /** Writes how far every clip has played and how much it shows, so the pose can be shown again in a replay. */
+  recordPose(target: Float32Array, offset: number): void {
+    this.actions.forEach((action, index) => {
+      target[offset + index * 2] = action.time;
+      target[offset + index * 2 + 1] = action.getEffectiveWeight();
+    });
+  }
+
+  /** Shows a pose from a replay, `blend` of the way from one recorded pose to the next. */
+  showRecordedPose(
+    from: Float32Array,
+    fromOffset: number,
+    to: Float32Array,
+    toOffset: number,
+    blend: number,
+  ): void {
+    this.actions.forEach((action, index) => {
+      const fromTime = from[fromOffset + index * 2] ?? 0;
+      const toTime = to[toOffset + index * 2] ?? fromTime;
+      const fromWeight = from[fromOffset + index * 2 + 1] ?? 0;
+      const toWeight = to[toOffset + index * 2 + 1] ?? fromWeight;
+      const time =
+        Math.abs(toTime - fromTime) <= MAX_BLENDED_TIME_JUMP
+          ? fromTime + (toTime - fromTime) * blend
+          : fromTime;
+      action.time = time;
+      action.setEffectiveWeight(fromWeight + (toWeight - fromWeight) * blend);
+    });
+    this.mixer.update(0);
   }
 
   /** Goes straight back to standing, without any blending. Used when everyone lines up. */

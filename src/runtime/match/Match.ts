@@ -2,6 +2,7 @@ import { Group } from 'three/webgpu';
 import { arenaSettings } from '../../content/settings/arena';
 import { ballSettings } from '../../content/settings/ball';
 import { matchSettings } from '../../content/settings/match';
+import { replaySettings } from '../../content/settings/replay';
 import { aiSeed, fixture, type TeamDef } from '../../content/teams';
 import type { ArenaDimensions } from '../../core/arena/ArenaDimensions';
 import { goalAt } from '../../core/arena/ArenaLayout';
@@ -40,10 +41,12 @@ export class Match implements AiMatchView {
   readonly players: readonly Player[];
 
   private readonly rules;
+  private readonly replay;
   private readonly ballFeel;
   private readonly home: Player[] = [];
   private readonly away: Player[] = [];
-  private readonly figures: PlayerCharacter[] = [];
+  /** The figures that show the players, in the same order as `players`. */
+  readonly figures: PlayerCharacter[] = [];
   private readonly computers = new Map<Player, AiController>();
   private readonly steered = new Set<Player>();
   private dimensions: ArenaDimensions;
@@ -56,6 +59,7 @@ export class Match implements AiMatchView {
   ) {
     this.ball = ball;
     this.rules = settings.values(matchSettings);
+    this.replay = settings.values(replaySettings);
     this.ballFeel = settings.values(ballSettings);
     this.dimensions = readArenaDimensions(settings);
     this.flow = new MatchFlow(this.timings());
@@ -172,6 +176,7 @@ export class Match implements AiMatchView {
   private timings(): MatchTimings {
     return {
       kickoffDelay: this.rules.kickoffDelay,
+      replayDelay: this.replay.enabled >= 1 ? this.replay.delay : undefined,
       halfLength: (this.rules.matchLength * 60) / 2,
       halfTimePause: this.rules.halfTimePause,
     };

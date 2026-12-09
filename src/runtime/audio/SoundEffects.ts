@@ -9,6 +9,13 @@ import type { LoadProgress } from '../../core/loading/LoadProgress';
 import type { SettingsStore } from '../../core/settings/Settings';
 import type { Ball } from '../ball/Ball';
 import type { Match } from '../match/Match';
+import { Signal } from '../../core/Signal';
+
+/** One sound that was played, and how loud. */
+export interface PlayedSound {
+  readonly name: SoundName;
+  readonly loudness: number;
+}
 
 /** The settings a sound listens to. The three whistles share one. */
 type Channel = keyof typeof soundVolumeSettings.settings;
@@ -35,6 +42,9 @@ const channelOf: Record<SoundName, Channel> = {
  * or a key pressed, so the first sounds may come after that.
  */
 export class SoundEffects {
+  /** Raised for every sound the game asks for, so a replay can play the same sounds again. */
+  readonly played = new Signal<PlayedSound>();
+
   private readonly context: AudioContext;
   private readonly output: GainNode;
   private readonly clips: ReadonlyMap<SoundName, readonly AudioBuffer[]>;
@@ -132,6 +142,9 @@ export class SoundEffects {
 
   /** Plays one of the files for a sound. Loudness goes from 0 to 1, delay is in seconds. */
   play(name: SoundName, loudness = 1, delay = 0): void {
+    if (delay === 0) {
+      this.played.emit({ name, loudness });
+    }
     const clips = this.clips.get(name);
     if (!clips || clips.length === 0 || this.context.state !== 'running') {
       return;

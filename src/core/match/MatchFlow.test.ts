@@ -186,4 +186,97 @@ describe('MatchFlow', () => {
     flow.timings.halfLength = 30;
     expect(flow.timeLeft).toBeCloseTo(20);
   });
+
+  describe('replays', () => {
+    function withReplay(replayDelay = 1.5): MatchFlow {
+      const flow = new MatchFlow({ kickoffDelay: 2, halfLength: 60, halfTimePause: 3, replayDelay });
+      flow.restart();
+      return flow;
+    }
+
+    it('starts the replay after the replay delay, with the scoring team', () => {
+      const flow = withReplay(1.5);
+      const replays: Team[] = [];
+      flow.replayStarted.subscribe((team) => replays.push(team));
+
+      flow.step(1 / 60, GoalSide.West);
+      flow.step(1.4, GoalSide.West);
+      expect(replays).toEqual([]);
+
+      flow.step(0.2, GoalSide.West);
+      expect(replays).toEqual([Team.Away]);
+      expect(flow.phase).toBe(MatchPhase.Replay);
+    });
+
+    it('waits for the replay to end before the kickoff', () => {
+      const flow = withReplay(1);
+      let kickoffs = 0;
+      flow.kickoff.subscribe(() => kickoffs++);
+      flow.step(1 / 60, GoalSide.East);
+      flow.step(1.1, GoalSide.None);
+
+      flow.step(30, GoalSide.None);
+      expect(kickoffs).toBe(0);
+      expect(flow.isRunning).toBe(false);
+
+      flow.endReplay();
+      expect(kickoffs).toBe(1);
+      expect(flow.phase).toBe(MatchPhase.Playing);
+    });
+
+    it('keeps the clock still during the replay', () => {
+      const flow = withReplay(1);
+      flow.step(10, GoalSide.None);
+      flow.step(1 / 60, GoalSide.East);
+      flow.step(1.1, GoalSide.None);
+      flow.step(30, GoalSide.None);
+      flow.endReplay();
+
+      expect(flow.timeLeft).toBeCloseTo(50);
+    });
+
+    it('lets a kickoff skip the replay', () => {
+      const flow = withReplay(1);
+      flow.step(1 / 60, GoalSide.East);
+      flow.step(1.1, GoalSide.None);
+
+      flow.startKickoff();
+
+      expect(flow.phase).toBe(MatchPhase.Playing);
+    });
+
+    it('skips a pending replay when a kickoff comes first', () => {
+      const flow = withReplay(1);
+      const replays: Team[] = [];
+      flow.replayStarted.subscribe((team) => replays.push(team));
+      flow.step(1 / 60, GoalSide.East);
+
+      flow.startKickoff();
+      flow.step(2, GoalSide.None);
+
+      expect(replays).toEqual([]);
+      expect(flow.phase).toBe(MatchPhase.Playing);
+    });
+
+    it('ignores endReplay when no replay is showing', () => {
+      const flow = withReplay(1);
+      let kickoffs = 0;
+      flow.kickoff.subscribe(() => kickoffs++);
+
+      flow.endReplay();
+
+      expect(kickoffs).toBe(0);
+    });
+
+    it('kicks off after the kickoff delay when replays are off', () => {
+      const flow = started(2);
+      const replays: Team[] = [];
+      flow.replayStarted.subscribe((team) => replays.push(team));
+      flow.step(1 / 60, GoalSide.East);
+      flow.step(2.1, GoalSide.None);
+
+      expect(replays).toEqual([]);
+      expect(flow.phase).toBe(MatchPhase.Playing);
+    });
+  });
 });

@@ -3,6 +3,7 @@ import { arenaSettings } from './arena';
 import { ballLookSettings, ballSettings } from './ball';
 import { cameraSwingSettings, cameraViews } from './camera';
 import { cameraShakeSettings, goalCelebrationSettings } from './effects';
+import { replayCameraSettings, replaySettings } from './replay';
 import {
   arenaLookSettings,
   energyFieldSettings,
@@ -32,6 +33,8 @@ export const allSettings: readonly SettingsGroupDef[] = [
   cameraSwingSettings,
   cameraShakeSettings,
   goalCelebrationSettings,
+  replaySettings,
+  replayCameraSettings,
   arenaSettings,
   energyFieldSettings,
   ballLookSettings,

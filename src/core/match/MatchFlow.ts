@@ -18,8 +18,10 @@ export const MatchPhase = {
   /** Before the first kickoff, for example while people pick teams. */
   Waiting: 'waiting',
   Playing: 'playing',
-  /** From a goal until the next kickoff. */
+  /** From a goal until the next kickoff, or until its replay. */
   Celebrating: 'celebrating',
+  /** A replay of the goal is shown. Lasts until `endReplay` is called. */
+  Replay: 'replay',
   /** The pause between the two halves. */
   HalfTime: 'halfTime',
   /** After the final whistle. */
@@ -30,8 +32,10 @@ export type MatchPhase = (typeof MatchPhase)[keyof typeof MatchPhase];
 
 /** The numbers that shape a match. All of them are in seconds and can be changed while the game runs. */
 export interface MatchTimings {
-  /** From a goal until the next kickoff. */
+  /** From a goal until the next kickoff, when there is no replay. */
   kickoffDelay: number;
+  /** From a goal until its replay starts. Leave it out for no replays. */
+  replayDelay?: number;
   /** How long one half is. A match has two. */
   halfLength: number;
   /** The pause between the halves. */
@@ -53,6 +57,9 @@ export class MatchFlow {
   /** Raised when everyone should line up and the ball go to the center spot. */
   readonly kickoff = new Signal<void>();
 
+  /** Raised when the replay of a goal should start. The value is the team that scored. */
+  readonly replayStarted = new Signal<Team>();
+
   /** Raised when the first half is over. */
   readonly halfTime = new Signal<void>();
 
@@ -65,6 +72,8 @@ export class MatchFlow {
   private currentHalf: 1 | 2 = 1;
   private playedInHalf = 0;
   private pauseLeft = 0;
+  private lastScorer: Team = Team.Home;
+  private replayPending = false;
 
   constructor(timings: MatchTimings) {
     this.timings = { ...timings };
@@ -111,11 +120,19 @@ export class MatchFlow {
     switch (this.currentPhase) {
       case MatchPhase.Waiting:
       case MatchPhase.Finished:
+      case MatchPhase.Replay:
         return;
 
       case MatchPhase.Celebrating:
         this.pauseLeft -= deltaTime;
-        if (this.pauseLeft <= 0) {
+        if (this.pauseLeft > 0) {
+          return;
+        }
+        if (this.replayPending) {
+          this.replayPending = false;
+          this.currentPhase = MatchPhase.Replay;
+          this.replayStarted.emit(this.lastScorer);
+        } else {
           this.play();
         }
         return;
@@ -131,8 +148,11 @@ export class MatchFlow {
     if (ballIn !== GoalSide.None) {
       // The home team attacks the east goal, so a ball in there is a home goal.
       const scorer = ballIn === GoalSide.East ? Team.Home : Team.Away;
+      const replayDelay = this.timings.replayDelay;
       this.currentPhase = MatchPhase.Celebrating;
-      this.pauseLeft = this.timings.kickoffDelay;
+      this.replayPending = replayDelay !== undefined;
+      this.pauseLeft = replayDelay ?? this.timings.kickoffDelay;
+      this.lastScorer = scorer;
       this.score.addGoal(scorer);
       this.goalScored.emit(scorer);
       return;
@@ -166,17 +186,26 @@ export class MatchFlow {
     this.score.reset();
     this.currentHalf = 1;
     this.playedInHalf = 0;
+    this.replayPending = false;
     this.currentPhase = MatchPhase.Waiting;
   }
 
+  /** Call when the replay of a goal is over. The match goes on with a kickoff. */
+  endReplay(): void {
+    if (this.currentPhase === MatchPhase.Replay) {
+      this.play();
+    }
+  }
+
   /**
-   * Calls for a kickoff right away, without touching the score or the clock.
-   * During half time it starts the second half. Does nothing when no match is going on.
+   * Calls for a kickoff right away, without touching the score or the clock. It also skips
+   * the replay of a goal. During half time it starts the second half. Does nothing when no
+   * match is going on.
    */
   startKickoff(): void {
     if (this.currentPhase === MatchPhase.HalfTime) {
       this.startSecondHalf();
-    } else if (this.isRunning) {
+    } else if (this.isRunning || this.currentPhase === MatchPhase.Replay) {
       this.play();
     }
   }
@@ -188,6 +217,7 @@ export class MatchFlow {
   }
 
   private play(): void {
+    this.replayPending = false;
     this.currentPhase = MatchPhase.Playing;
     this.kickoff.emit();
   }

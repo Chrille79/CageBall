@@ -1,0 +1,147 @@
+import { defineSettings } from '../../core/settings/Settings';
+
+/** The replay that is shown after a goal. */
+export const replaySettings = defineSettings('replay', 'Repris', {
+  enabled: {
+    label: 'Repris efter mål',
+    description: 'Om målet visas igen i repris. 1 = ja, 0 = nej, då kommer avsparken direkt.',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 1,
+  },
+  delay: {
+    label: 'Väntan före repris',
+    description: 'Hur många sekunder man hinner jubla efter målet innan reprisen sveper in.',
+    min: 0.2,
+    max: 5,
+    default: 1.8,
+    step: 0.1,
+  },
+  before: {
+    label: 'Sekunder före målet',
+    description: 'Hur många sekunder före målet reprisen börjar. Mer = man ser mer av anfallet.',
+    min: 1,
+    max: 8,
+    default: 3.5,
+    step: 0.5,
+  },
+  after: {
+    label: 'Sekunder efter målet',
+    description: 'Hur många sekunder efter att bollen gått in som reprisen fortsätter.',
+    min: 0,
+    max: 3,
+    default: 0.8,
+    step: 0.1,
+  },
+  speed: {
+    label: 'Reprisens fart',
+    description: 'Hur fort reprisen spelas. 1 = lika fort som det hände, 0,5 = halva farten.',
+    min: 0.1,
+    max: 1.5,
+    default: 0.8,
+    step: 0.05,
+  },
+  goalSpeed: {
+    label: 'Fart vid målet',
+    description: 'Hur fort reprisen spelas precis när bollen går in. Lägre = mer slowmotion.',
+    min: 0.05,
+    max: 1.5,
+    default: 0.35,
+    step: 0.05,
+  },
+  goalWindow: {
+    label: 'Slowmotion före målet',
+    description: 'Hur många sekunder före målet som reprisen går som långsammast.',
+    min: 0,
+    max: 3,
+    default: 0.5,
+    step: 0.05,
+  },
+  wipeTime: {
+    label: 'Svepets längd',
+    description: 'Hur många sekunder det tar för reprisskylten att svepa över skärmen.',
+    min: 0.2,
+    max: 2,
+    default: 0.6,
+    step: 0.05,
+  },
+});
+
+/** How the camera moves during the replay. It sweeps around the goal from a start to an end position. */
+export const replayCameraSettings = defineSettings('replayCamera', 'Repriskamera', {
+  startAngle: {
+    label: 'Startvinkel',
+    description:
+      'Var kameran börjar, i grader runt målet. 0 = rakt framför målet, 90 = ute vid sidan i höjd med mållinjen.',
+    min: -90,
+    max: 90,
+    default: 70,
+    step: 1,
+  },
+  endAngle: {
+    label: 'Slutvinkel',
+    description: 'Var kameran slutar, i grader runt målet. 0 = rakt framför målet.',
+    min: -90,
+    max: 90,
+    default: 25,
+    step: 1,
+  },
+  startDistance: {
+    label: 'Startavstånd',
+    description: 'Hur långt från målet kameran börjar, i meter.',
+    min: 3,
+    max: 60,
+    default: 24,
+    step: 0.5,
+  },
+  endDistance: {
+    label: 'Slutavstånd',
+    description: 'Hur långt från målet kameran slutar, i meter.',
+    min: 3,
+    max: 60,
+    default: 10,
+    step: 0.5,
+  },
+  startHeight: {
+    label: 'Starthöjd',
+    description: 'Hur högt över gräset kameran börjar, i meter.',
+    min: 0.5,
+    max: 30,
+    default: 11,
+    step: 0.5,
+  },
+  endHeight: {
+    label: 'Sluthöjd',
+    description: 'Hur högt över gräset kameran slutar, i meter. Lågt = nära gräset, som en tv-kamera vid målet.',
+    min: 0.5,
+    max: 30,
+    default: 2,
+    step: 0.5,
+  },
+  softness: {
+    label: 'Svepets mjukhet',
+    description: 'Hur mjukt kameran kommer igång och stannar. 0 = jämn fart hela vägen, 1 = mjuk start och stopp.',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 0.05,
+  },
+  fieldOfView: {
+    label: 'Synfält',
+    description: 'Repriskamerans synfält i grader. Lågt = inzoomat, högt = vidvinkel.',
+    min: 15,
+    max: 90,
+    default: 45,
+    step: 1,
+  },
+  followSmoothTime: {
+    label: 'Följer bollen mjukt',
+    description:
+      'Hur mjukt kameran vrider sig efter bollen, i sekunder. 0 = sitter fast på bollen, högre = lugnare.',
+    min: 0,
+    max: 1,
+    default: 0.2,
+    step: 0.01,
+  },
+});

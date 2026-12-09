@@ -1,5 +1,4 @@
 import { Vector3, type PerspectiveCamera } from 'three/webgpu';
-import type { Rgb } from '../../content/palette';
 import { pointerSettings } from '../../content/settings/match';
 import { matchTexts } from '../../content/texts';
 import { formatClock } from '../../core/hud/Clock';
@@ -10,13 +9,12 @@ import { Team } from '../../core/Team';
 import type { Match } from '../match/Match';
 import { bodySized } from '../players/bodySize';
 import type { HumanController } from '../players/HumanController';
+import { cssColor } from './cssColor';
 import './matchHud.css';
 
 /** How long the text for a save stays on the screen, in seconds. */
 const SAVE_TEXT_TIME = 1;
 
-const cssColor = (rgb: Rgb): string =>
-  `rgb(${rgb.map((part) => Math.round(Math.min(1, part) * 255)).join(' ')})`;
 
 /**
  * What is drawn on top of the game: the score, the clock, the big texts for goal, half time
@@ -34,6 +32,8 @@ export class MatchHud {
   private readonly banner: HTMLElement;
   private readonly bannerTitle: HTMLElement;
   private readonly bannerLine: HTMLElement;
+  /** While true, the arrows and numbers over the players are hidden, for example during a replay. */
+  peopleHidden = false;
   private shownClock = '';
   /** When a short text like the save should go away again, in seconds since the game started. */
   private hideBannerAt = Infinity;
@@ -148,6 +148,11 @@ ${matchTexts.playAgain}`, color);
     const showTags = this.people.length > 1;
 
     for (const { controller, arrow, tag } of this.people) {
+      if (this.peopleHidden) {
+        arrow.hidden = true;
+        tag.hidden = true;
+        continue;
+      }
       const player = controller.player.root.position;
       const placement = placeOffscreenArrow(
         this.onScreen(player.x, player.y + pointer.targetHeight, player.z),
@@ -172,6 +177,12 @@ ${matchTexts.playAgain}`, color);
         tag.style.top = `${(1 - head.y) * 100}%`;
       }
     }
+  }
+
+  /** Takes away the big text in the middle, such as the one for a goal. */
+  hideBanner(): void {
+    this.banner.hidden = true;
+    this.hideBannerAt = Infinity;
   }
 
   /** Where a point in the world is in the picture. */

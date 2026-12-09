@@ -1,0 +1,62 @@
+/* The sign that sweeps over the whole screen before and after a replay. Moved from code. */
+.replay-wipe {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.replay-wipe[hidden],
+.replay-badge[hidden] {
+  display: none;
+}
+
+.replay-wipe__panel {
+  position: absolute;
+  top: -10vh;
+  bottom: -10vh;
+  left: -40vw;
+  width: 180vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: skewX(-18deg);
+  background: linear-gradient(
+    90deg,
+    #05070f 0 6%,
+    #fff 6% 7%,
+    var(--team-color) 7% 93%,
+    #fff 93% 94%,
+    #05070f 94% 100%
+  );
+  box-shadow: 0 0 6vh rgb(0 0 0 / 0.6);
+}
+
+.replay-wipe__title {
+  transform: skewX(18deg);
+  color: #fff;
+  font: 900 16vh/1 system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0.6vh 1.5vh rgb(0 0 0 / 0.5);
+}
+
+/* The word in the corner while the replay plays. */
+.replay-badge {
+  position: fixed;
+  top: 2vh;
+  right: 2vw;
+  padding: 0.6vh 1.2vw;
+  border-left: 0.8vh solid var(--team-color);
+  background: rgb(5 7 15 / 0.8);
+  color: #fff;
+  font: 900 4vh/1.1 system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+}
+
+.replay-badge__hint {
+  color: #9fb4d8;
+  font: 600 1.8vh/1.4 system-ui, sans-serif;
+  letter-spacing: 0;
+}
