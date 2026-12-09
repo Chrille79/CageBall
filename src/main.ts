@@ -1,4 +1,6 @@
+import { LoadProgress } from './core/loading/LoadProgress';
 import { startGame } from './runtime/Game';
+import { LoadingScreen } from './runtime/hud/LoadingScreen';
 
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -6,12 +8,18 @@ function requireElement<T extends Element>(selector: string): T {
   return element;
 }
 
+const loading = new LoadingScreen(document);
+
 async function start(): Promise<void> {
   const canvas = requireElement<HTMLCanvasElement>('#game');
   const status = requireElement<HTMLElement>('#status');
   const settingsButton = requireElement<HTMLButtonElement>('#open-settings');
 
-  const game = await startGame(canvas, document.body);
+  const progress = new LoadProgress();
+  progress.changed.subscribe((fraction) => loading.show(fraction));
+  const game = await startGame(canvas, document.body, progress);
+  // The first frames build the arena's shaders. The bar goes once they are on screen.
+  requestAnimationFrame(() => requestAnimationFrame(() => loading.finish()));
   settingsButton.addEventListener('click', () => {
     game.panel.toggle();
     settingsButton.blur();
@@ -29,6 +37,7 @@ async function start(): Promise<void> {
 
 start().catch((error: unknown) => {
   console.error(error);
+  loading.fail();
   const status = document.querySelector('#status');
   if (status) status.textContent = 'Spelet kunde inte starta. Se konsolen för detaljer.';
 });

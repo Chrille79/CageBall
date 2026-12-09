@@ -7,6 +7,7 @@ import {
   energyFieldSettings,
   pictureSettings,
 } from '../content/settings/look';
+import type { LoadProgress } from '../core/loading/LoadProgress';
 import { SettingsStore } from '../core/settings/Settings';
 import { MatchPhase } from '../core/match/MatchFlow';
 import { ArenaColliders } from './arena/ArenaColliders';
@@ -52,19 +53,33 @@ export interface GameHandle {
   readonly panel: SettingsPanel;
 }
 
-/** Puts the game together on a canvas and starts it. */
-export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement): Promise<GameHandle> {
+/** Work that is not a file still takes a moment. It counts as a file of this many bytes. */
+const STARTUP_WORK_SIZE = 500_000;
+
+/** Puts the game together on a canvas and starts it. `progress` hears how the loading goes. */
+export async function startGame(
+  canvas: HTMLCanvasElement,
+  overlay: HTMLElement,
+  progress?: LoadProgress,
+): Promise<GameHandle> {
   const settings = new SettingsStore(allSettings);
   const storage = new SettingsStorage(settings);
   await storage.load();
 
+  const startup = async <T>(work: Promise<T>): Promise<T> => {
+    const task = progress?.add(STARTUP_WORK_SIZE);
+    const result = await work;
+    task?.finish();
+    return result;
+  };
   const [{ renderer, backend }, physics, characters, sounds] = await Promise.all([
-    createRenderer(canvas),
-    PhysicsWorld.create(),
+    startup(createRenderer(canvas)),
+    startup(PhysicsWorld.create()),
     CharacterAssets.load(
       [...fixture.home.formation, ...fixture.away.formation].map((slot) => slot.character),
+      progress,
     ),
-    SoundEffects.load(settings),
+    SoundEffects.load(settings, progress),
   ]);
   renderer.shadowMap.enabled = true;
 

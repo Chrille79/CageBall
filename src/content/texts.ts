@@ -31,3 +31,12 @@ export const lobbyTexts = {
   nobodyYet: 'Ingen har gått med än. Tryck Y eller R för en match där datorn spelar mot sig själv',
   pickFirst: 'Alla måste välja lag innan matchen kan starta',
 } as const;
+
+/** The words on the loading screen. The very first one is in index.html, since it shows before any code runs. */
+export const loadingTexts = {
+  /** `{percent}` becomes how much has loaded, 0 to 100. */
+  loading: 'Laddar figurer och ljud … {percent} %',
+  /** Everything has arrived, and the first picture is being drawn. */
+  starting: 'Bygger arenan …',
+  failed: 'Spelet kunde inte starta. Ladda om sidan och försök igen.',
+} as const;

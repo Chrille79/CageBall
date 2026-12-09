@@ -21,6 +21,7 @@ import {
   type TeamColoring,
 } from '../../content/characters';
 import type { Rgb } from '../../content/palette';
+import type { LoadProgress } from '../../core/loading/LoadProgress';
 import { surfaceColor } from '../settings/settingUniforms';
 
 const isMesh = (object: Object3D): object is Mesh => (object as Mesh).isMesh === true;
@@ -47,14 +48,22 @@ export class CharacterAssets {
     this.bodies = bodies;
   }
 
-  /** Loads the animations and the models of the given characters. */
-  static async load(ids: Iterable<CharacterId>): Promise<CharacterAssets> {
+  /** Loads the animations and the models of the given characters, and tells `progress` how it goes. */
+  static async load(ids: Iterable<CharacterId>, progress?: LoadProgress): Promise<CharacterAssets> {
     const loader = new FBXLoader();
+    const load = async (path: string): Promise<Object3D> => {
+      const task = progress?.add();
+      const file = await loader.loadAsync(path, (event) =>
+        task?.report(event.loaded, event.lengthComputable ? event.total : undefined),
+      );
+      task?.finish();
+      return file;
+    };
     const wanted = [...new Set(ids)];
     const names = Object.keys(characterAnimations.files) as AnimationName[];
     const [models, animationFiles] = await Promise.all([
-      Promise.all(wanted.map((id) => loader.loadAsync(characters[id].model))),
-      Promise.all(names.map((name) => loader.loadAsync(characterAnimations.files[name]))),
+      Promise.all(wanted.map((id) => load(characters[id].model))),
+      Promise.all(names.map((name) => load(characterAnimations.files[name]))),
     ]);
 
     const shared = names.map((name, index) => {

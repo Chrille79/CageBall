@@ -5,6 +5,7 @@ import {
   soundVolumeSettings,
 } from '../../content/settings/sound';
 import { ArenaSurfaceKind } from '../../core/arena/ArenaSurfaceKind';
+import type { LoadProgress } from '../../core/loading/LoadProgress';
 import type { SettingsStore } from '../../core/settings/Settings';
 import type { Ball } from '../ball/Ball';
 import type { Match } from '../match/Match';
@@ -55,21 +56,28 @@ export class SoundEffects {
     this.output.connect(context.destination);
   }
 
-  /** Loads every sound file. A file that cannot be loaded is skipped, and the rest still play. */
-  static async load(settings: SettingsStore): Promise<SoundEffects> {
+  /**
+   * Loads every sound file and tells `progress` how it goes.
+   * A file that cannot be loaded is skipped, and the rest still play.
+   */
+  static async load(settings: SettingsStore, progress?: LoadProgress): Promise<SoundEffects> {
     const context = new AudioContext();
     const paths = [...new Set(Object.values(soundFiles).flat())];
     const decoded = new Map<string, AudioBuffer>();
     await Promise.all(
       paths.map(async (path) => {
+        const task = progress?.add();
         try {
           const response = await fetch(path);
           if (!response.ok) {
             throw new Error(`${response.status} ${response.statusText}`);
           }
+          task?.report(0, Number(response.headers.get('Content-Length')) || undefined);
           decoded.set(path, await context.decodeAudioData(await response.arrayBuffer()));
         } catch (error) {
           console.warn(`The sound ${path} could not be loaded:`, error);
+        } finally {
+          task?.finish();
         }
       }),
     );
