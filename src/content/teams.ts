@@ -1,5 +1,6 @@
 import { PlayerRole } from '../core/ai/AiTypes';
 import type { FormationSlot } from '../core/match/Formation';
+import type { CharacterId } from './characters';
 import type { Rgb } from './palette';
 
 /** A team is only data: add a new one here and it can play. */
@@ -10,6 +11,11 @@ export interface TeamDef {
   readonly color: Rgb;
   /** How the team lines up. */
   readonly formation: readonly FormationSlot[];
+  /**
+   * Who plays, in the same order as the formation: the first one is the goalkeeper.
+   * With fewer characters than players the list starts over.
+   */
+  readonly lineup: readonly CharacterId[];
 }
 
 /**
@@ -24,8 +30,18 @@ const standardFormation: readonly FormationSlot[] = [
 ];
 
 export const teams = {
-  ember: { name: 'GLÖD', color: [1, 0.5, 0.1], formation: standardFormation },
-  tide: { name: 'VÅG', color: [0.1, 0.85, 0.8], formation: standardFormation },
+  ember: {
+    name: 'GLÖD',
+    color: [1, 0.5, 0.1],
+    formation: standardFormation,
+    lineup: ['granny', 'ty', 'michelle', 'amy'],
+  },
+  tide: {
+    name: 'VÅG',
+    color: [0.1, 0.85, 0.8],
+    formation: standardFormation,
+    lineup: ['ty', 'granny', 'amy', 'michelle'],
+  },
 } as const satisfies Record<string, TeamDef>;
 
 /** Which teams meet. The home team defends the goal at negative X and attacks towards positive X. */

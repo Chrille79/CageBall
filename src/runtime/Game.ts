@@ -1,5 +1,6 @@
 import { Scene } from 'three/webgpu';
 import { allSettings } from '../content/settings';
+import { fixture } from '../content/teams';
 import { arenaSettings } from '../content/settings/arena';
 import {
   arenaLookSettings,
@@ -59,7 +60,7 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   const [{ renderer, backend }, physics, characters] = await Promise.all([
     createRenderer(canvas),
     PhysicsWorld.create(),
-    CharacterAssets.load(),
+    CharacterAssets.load([...fixture.home.lineup, ...fixture.away.lineup]),
   ]);
   renderer.shadowMap.enabled = true;
 

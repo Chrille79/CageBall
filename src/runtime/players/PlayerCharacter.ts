@@ -5,7 +5,7 @@ import {
   type AnimationAction,
   type AnimationClip,
 } from 'three/webgpu';
-import { character, type AnimationName } from '../../content/characters';
+import { characterAnimations, type AnimationName, type CharacterId } from '../../content/characters';
 import type { Rgb } from '../../content/palette';
 import {
   highBallSettings,
@@ -116,19 +116,26 @@ export class PlayerCharacter {
   /** A goal went in while the goalkeeper was down or diving. Shown once they are up again. */
   private missPending = false;
 
-  constructor(assets: CharacterAssets, player: Player, settings: SettingsStore, teamColor: Rgb) {
+  constructor(
+    assets: CharacterAssets,
+    characterId: CharacterId,
+    player: Player,
+    settings: SettingsStore,
+    teamColor: Rgb,
+  ) {
     this.player = player;
     this.timing = settings.values(playerAnimationSettings);
     this.feel = settings.values(playerSettings);
     this.highBall = settings.values(highBallSettings);
     this.weights.locomotion = 1;
 
-    const model = assets.create(teamColor);
+    const model = assets.create(characterId, teamColor);
+    const clips = assets.clipsOf(characterId);
     player.root.add(model);
     this.mixer = new AnimationMixer(model);
 
     const action = (name: AnimationName, loops: boolean): AnimationAction => {
-      const created = this.mixer.clipAction(assets.clips[name]);
+      const created = this.mixer.clipAction(clips[name]);
       created.setLoop(loops ? LoopRepeat : LoopOnce, Infinity);
       // An action that has played to its end holds its last pose until something else takes over.
       created.clampWhenFinished = true;
@@ -151,7 +158,7 @@ export class PlayerCharacter {
     // The tackles take different time to reach the ground. Each one starts that much later,
     // so that they all hit the ground at the same moment and the timing settings fit all three.
     const tackleClips: AnimationName[] = ['tackle', 'tackle2', 'tackle3'];
-    const groundTimes = tackleClips.map((name) => timeToGround(assets.clips[name]));
+    const groundTimes = tackleClips.map((name) => timeToGround(clips[name]));
     const firstGroundTime = groundTimes[0] ?? 0;
     this.tackles = tackleClips.map((name, index) => ({
       action: action(name, false),
@@ -159,8 +166,8 @@ export class PlayerCharacter {
     }));
 
     this.headers = [
-      { action: action('header', false), contact: character.contactTimes.header },
-      { action: action('header2', false), contact: character.contactTimes.header2 },
+      { action: action('header', false), contact: characterAnimations.contactTimes.header },
+      { action: action('header2', false), contact: characterAnimations.contactTimes.header2 },
     ];
     this.moves = {
       pass: action('pass', false),
@@ -377,7 +384,7 @@ export class PlayerCharacter {
 
   /** Where in the clip the bicycle kick starts, a little before the foot meets the ball. */
   private bicycleStart(): number {
-    return Math.max(0, character.contactTimes.bicycleKick - this.timing.bicycleLead);
+    return Math.max(0, characterAnimations.contactTimes.bicycleKick - this.timing.bicycleLead);
   }
 
   /** Which tackle to show: the one set in the settings, or a random one. */
@@ -450,7 +457,7 @@ export class PlayerCharacter {
  * Used to line up movements that end on the ground, such as tackles.
  */
 function timeToGround(clip: AnimationClip): number {
-  const track = clip.tracks.find((candidate) => candidate.name === `${character.rootBone}.position`);
+  const track = clip.tracks.find((candidate) => candidate.name === `${characterAnimations.rootBone}.position`);
   if (!track || track.times.length === 0) {
     return 0;
   }

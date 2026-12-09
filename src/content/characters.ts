@@ -1,13 +1,67 @@
-/**
- * The player character: where its files are and how its body is shaped.
- * Paths are relative to the page, so the game also works when it is shared in a subfolder.
- */
-export const character = {
-  /** The model with skeleton and textures. */
-  model: './characters/ty/model.fbx',
+import type { Rgb } from './palette';
 
+/**
+ * How a character gets its team's color.
+ * - parts: the parts of the model whose name contains one of these words are painted in the team's color.
+ * - replaceColor: everywhere the model's own picture has this color, the team's color takes its place.
+ *   Shadows and folds stay. Use it for characters that are a single part.
+ */
+export type TeamColoring =
+  | { readonly parts: readonly string[] }
+  | {
+      readonly replaceColor: Rgb;
+      /** How far from replaceColor a color may be and still change. Larger means more of the model changes. */
+      readonly tolerance: number;
+    };
+
+/** A character is only data: put its model in public/characters and add it here. */
+export interface CharacterDef {
+  /** The model with skeleton and textures, from Mixamo as FBX Binary in T-pose. */
+  readonly model: string;
+  /** How tall the character stands on the pitch, in meters. */
+  readonly height: number;
+  readonly teamColoring: TeamColoring;
+}
+
+/**
+ * Everyone who can play. Paths are relative to the page,
+ * so the game also works when it is shared in a subfolder.
+ */
+export const characters = {
+  /** The boy with the scarf. The shirt gets the team's color. */
+  ty: {
+    model: './characters/ty/model.fbx',
+    height: 1.8,
+    teamColoring: { parts: ['UpperBody'] },
+  },
+  /** The girl with turquoise hair. The shorts get the team's color. */
+  amy: {
+    model: './characters/amy/model.fbx',
+    height: 1.7,
+    teamColoring: { replaceColor: [0.75, 0.2, 0.62], tolerance: 0.35 },
+  },
+  /** The girl in yellow trousers. The trousers get the team's color. */
+  michelle: {
+    model: './characters/michelle/model.fbx',
+    height: 1.75,
+    teamColoring: { replaceColor: [0.98, 0.86, 0.3], tolerance: 0.3 },
+  },
+  /** Grandma in a tracksuit. The tracksuit gets the team's color. */
+  granny: {
+    model: './characters/granny/model.fbx',
+    height: 1.65,
+    teamColoring: { replaceColor: [0.05, 0.5, 0.72], tolerance: 0.3 },
+  },
+} as const satisfies Record<string, CharacterDef>;
+
+export type CharacterId = keyof typeof characters;
+
+/**
+ * The movements. Every character has the same Mixamo skeleton, so they all share these files.
+ */
+export const characterAnimations = {
   /** One animation file per movement. */
-  animations: {
+  files: {
     idle: './characters/animations/idle.fbx',
     jog: './characters/animations/jog.fbx',
     jogBackward: './characters/animations/jog-backward.fbx',
@@ -46,17 +100,11 @@ export const character = {
     bicycleKick: 0.85,
   },
 
-  /** How tall the character stands on the pitch, in meters. */
-  height: 1.8,
-
-  /** Parts of the model whose name contains one of these get the team's color. */
-  teamColoredParts: ['UpperBody'],
-
   /** The bone that carries the whole body. Its sideways travel is removed from the animations. */
   rootBone: 'mixamorigHips',
 } as const;
 
-export type AnimationName = keyof typeof character.animations;
+export type AnimationName = keyof typeof characterAnimations.files;
 
 /** The invisible body that the physics uses for a player. The feet are at the bottom. */
 export const playerBody = {
