@@ -27,10 +27,26 @@
         color: #9fb4d8;
         text-shadow: 0 1px 2px #000;
       }
-      #open-settings {
+      #corner {
         position: fixed;
         top: 10px;
         left: 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      #version {
+        padding: 3px 8px;
+        font: 12px/1.4 system-ui, sans-serif;
+        color: #9fb4d8;
+        background: rgb(8 12 24 / 0.8);
+        border-radius: 6px;
+        font-variant-numeric: tabular-nums;
+      }
+      #version:empty {
+        display: none;
+      }
+      #open-settings {
         padding: 4px 10px;
         color: #dbe6f7;
         background: rgb(8 12 24 / 0.8);
@@ -109,7 +125,10 @@
   </head>
   <body>
     <canvas id="game"></canvas>
-    <button id="open-settings" type="button" hidden>Inställningar</button>
+    <div id="corner">
+      <button id="open-settings" type="button" hidden>Inställningar</button>
+      <span id="version"></span>
+    </div>
     <p id="status">Startar…</p>
     <div id="loading">
       <div class="loading__title">CAGEBALL</div>

@@ -10,6 +10,10 @@ function requireElement<T extends Element>(selector: string): T {
 
 const loading = new LoadingScreen(document);
 
+// Shown at once, so the version can be read even if the game fails to start.
+const version = document.querySelector('#version');
+if (version) version.textContent = __GAME_VERSION__;
+
 async function start(): Promise<void> {
   const canvas = requireElement<HTMLCanvasElement>('#game');
   const status = requireElement<HTMLElement>('#status');
