@@ -2,6 +2,7 @@ import type { SettingsGroupDef } from '../../core/settings/Settings';
 import { arenaSettings } from './arena';
 import { ballLookSettings, ballSettings } from './ball';
 import { cameraSwingSettings, cameraViews } from './camera';
+import { cameraShakeSettings, goalCelebrationSettings } from './effects';
 import {
   arenaLookSettings,
   energyFieldSettings,
@@ -29,6 +30,8 @@ export const allSettings: readonly SettingsGroupDef[] = [
   ballSettings,
   ...cameraViews,
   cameraSwingSettings,
+  cameraShakeSettings,
+  goalCelebrationSettings,
   arenaSettings,
   energyFieldSettings,
   ballLookSettings,

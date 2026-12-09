@@ -15,6 +15,7 @@ import { SoundEffects } from './audio/SoundEffects';
 import { readArenaDimensions } from './arena/arenaDimensions';
 import { ArenaVisuals } from './arena/ArenaVisuals';
 import { EnergyFieldEffects } from './arena/EnergyFieldEffects';
+import { MatchEffects } from './effects/MatchEffects';
 import { Ball } from './ball/Ball';
 import { MatchCamera } from './camera/MatchCamera';
 import { MatchHud } from './hud/MatchHud';
@@ -151,6 +152,7 @@ export async function startGame(
   // Effects listen to events. Nothing in the ball knows that the field lights up.
   ball.energyFieldHit.subscribe(({ info, point }) => fieldEffects.showHit(point, info.strength));
   sounds.listenTo(match, ball);
+  const effects = new MatchEffects(settings, match, ball, picture);
 
   // The arena is rebuilt at most once per frame, however many sliders moved.
   let collidersAreStale = true;
@@ -223,21 +225,27 @@ export async function startGame(
     lastTime = now;
     elapsed += frameTime;
 
+    // Slow motion after a goal slows the match itself. The camera, the effects and
+    // the score keep real time.
+    const gameTime = frameTime * effects.timeScale;
+    effects.update(frameTime);
+
     input.update();
     sounds.update();
     teamSelect.update();
     for (const person of people) {
-      person.controller.update(frameTime);
+      person.controller.update(gameTime);
     }
     rebuildArena();
-    const blend = physics.advance(frameTime);
+    const blend = physics.advance(gameTime);
     ball.updateVisual(blend);
-    match.updateVisuals(blend, frameTime);
+    match.updateVisuals(blend, gameTime);
     for (const person of people) {
       person.marker.update(frameTime);
     }
     fieldEffects.update(elapsed);
     camera.update(frameTime);
+    effects.shakeCamera(camera.camera);
     sky.follow(camera.camera);
     hud.update(elapsed);
     picture.render();

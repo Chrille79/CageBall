@@ -16,6 +16,9 @@ import type { SettingsStore } from '../../core/settings/Settings';
  */
 export class Picture {
   private readonly pipeline: RenderPipeline;
+  private readonly apply: () => void;
+  private brightness = 1;
+  private extraGlow = 0;
 
   constructor(settings: SettingsStore, renderer: WebGPURenderer, scene: Scene, camera: Camera) {
     const look = settings.values(pictureSettings);
@@ -28,18 +31,31 @@ export class Picture {
     this.pipeline = new RenderPipeline(renderer);
     this.pipeline.outputNode = sceneColor.add(glow);
 
-    const apply = (): void => {
-      renderer.toneMappingExposure = look.exposure;
-      glow.strength.value = look.bloomStrength;
+    this.apply = (): void => {
+      renderer.toneMappingExposure = look.exposure * this.brightness;
+      glow.strength.value = look.bloomStrength + this.extraGlow;
       glow.radius.value = look.bloomRadius;
       glow.threshold.value = look.bloomThreshold;
     };
-    apply();
+    this.apply();
     settings.changed.subscribe((change) => {
       if (change.groupId === pictureSettings.id) {
-        apply();
+        this.apply();
       }
     });
+  }
+
+  /**
+   * Makes the picture brighter for a moment, for example in a flash when someone scores.
+   * `brightness` multiplies the brightness (1 = as set), `extraGlow` is added to the bloom.
+   */
+  setBoost(brightness: number, extraGlow: number): void {
+    if (brightness === this.brightness && extraGlow === this.extraGlow) {
+      return;
+    }
+    this.brightness = brightness;
+    this.extraGlow = extraGlow;
+    this.apply();
   }
 
   render(): void {
