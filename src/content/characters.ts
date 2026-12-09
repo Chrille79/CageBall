@@ -1,18 +1,21 @@
 import type { Rgb } from './palette';
 
+/** A color in the model's own picture that turns into the team's color. */
+export interface ColorSwap {
+  readonly color: Rgb;
+  /** How far from the color another color may be and still change. Larger means more of the model changes. */
+  readonly tolerance: number;
+}
+
 /**
  * How a character gets its team's color.
  * - parts: the parts of the model whose name contains one of these words are painted in the team's color.
- * - replaceColor: everywhere the model's own picture has this color, the team's color takes its place.
- *   Shadows and folds stay. Use it for characters that are a single part.
+ * - replaceColors: everywhere the model's own picture has one of these colors, the team's color
+ *   takes its place. Shadows and folds stay. Use it for characters that are a single part.
  */
 export type TeamColoring =
   | { readonly parts: readonly string[] }
-  | {
-      readonly replaceColor: Rgb;
-      /** How far from replaceColor a color may be and still change. Larger means more of the model changes. */
-      readonly tolerance: number;
-    };
+  | { readonly replaceColors: readonly ColorSwap[] };
 
 /** A character is only data: put its model in public/characters and add it here. */
 export interface CharacterDef {
@@ -34,23 +37,31 @@ export const characters = {
     height: 1.8,
     teamColoring: { parts: ['UpperBody'] },
   },
-  /** The girl with turquoise hair. The shorts get the team's color. */
+  /**
+   * The girl with turquoise hair. The shorts and the top get the team's color.
+   * The top is pink close to her skin, so its tolerance is small.
+   */
   amy: {
     model: './characters/amy/model.fbx',
     height: 1.7,
-    teamColoring: { replaceColor: [0.75, 0.2, 0.62], tolerance: 0.35 },
+    teamColoring: {
+      replaceColors: [
+        { color: [0.75, 0.2, 0.62], tolerance: 0.35 },
+        { color: [0.95, 0.74, 0.9], tolerance: 0.12 },
+      ],
+    },
   },
   /** The girl in yellow trousers. The trousers get the team's color. */
   michelle: {
     model: './characters/michelle/model.fbx',
     height: 1.75,
-    teamColoring: { replaceColor: [0.98, 0.86, 0.3], tolerance: 0.3 },
+    teamColoring: { replaceColors: [{ color: [0.98, 0.86, 0.3], tolerance: 0.3 }] },
   },
   /** Grandma in a tracksuit. The tracksuit gets the team's color. */
   granny: {
     model: './characters/granny/model.fbx',
     height: 1.65,
-    teamColoring: { replaceColor: [0.05, 0.5, 0.72], tolerance: 0.3 },
+    teamColoring: { replaceColors: [{ color: [0.05, 0.5, 0.72], tolerance: 0.3 }] },
   },
 } as const satisfies Record<string, CharacterDef>;
 

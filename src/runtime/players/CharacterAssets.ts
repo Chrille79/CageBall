@@ -7,6 +7,7 @@ import {
   type Color,
   type Material,
   type Mesh,
+  type Node,
   type Object3D,
   type Texture,
 } from 'three/webgpu';
@@ -16,6 +17,7 @@ import {
   characters,
   type AnimationName,
   type CharacterId,
+  type ColorSwap,
   type TeamColoring,
 } from '../../content/characters';
 import type { Rgb } from '../../content/palette';
@@ -115,7 +117,7 @@ export class CharacterAssets {
 
       const recolor = (material: Material): Material =>
         this.teamMaterial(`${id}|${material.uuid}|${teamColor.join()}`, () =>
-          recoloredMaterial(material, coloring.replaceColor, coloring.tolerance, teamColor),
+          recoloredMaterial(material, coloring.replaceColors, teamColor),
         );
       part.material = Array.isArray(part.material)
         ? part.material.map(recolor)
@@ -184,11 +186,11 @@ function plainTeamMaterial(teamColor: Rgb): Material {
 }
 
 /**
- * A copy of the material where the picture's replaceColor becomes the team's color.
+ * A copy of the material where the picture's swap colors become the team's color.
  * Colors are compared by their tint, not by how light they are, so that folds and
  * shadows in the clothes change too and stay as folds and shadows.
  */
-function recoloredMaterial(original: ModelMaterial, from: Rgb, tolerance: number, teamColor: Rgb): Material {
+function recoloredMaterial(original: ModelMaterial, swaps: readonly ColorSwap[], teamColor: Rgb): Material {
   const picture = original.map;
   if (!picture) {
     return original;
@@ -204,17 +206,21 @@ function recoloredMaterial(original: ModelMaterial, from: Rgb, tolerance: number
   const seen = pow(linear, vec3(1 / 2.2));
   const lightness = max(seen.r, max(seen.g, seen.b));
   const tint = seen.div(max(lightness, 0.001));
-
-  const fromLightness = Math.max(from[0], from[1], from[2], 0.001);
-  const fromTint = vec3(from[0] / fromLightness, from[1] / fromLightness, from[2] / fromLightness);
-  const amount = float(1)
-    .sub(smoothstep(tolerance * 0.6, tolerance, distance(tint, fromTint)))
-    // Nearly black has no tint worth comparing.
-    .mul(smoothstep(0.08, 0.2, lightness));
-
+  // Nearly black has no tint worth comparing.
+  const hasTint = smoothstep(0.08, 0.2, lightness);
   const team = color(surfaceColor(teamColor));
-  const shaded = team.mul(pow(lightness.div(fromLightness), 2.2)).min(1);
-  material.colorNode = mix(linear, shaded, amount);
+
+  let result: Node<'vec3'> = linear;
+  for (const { color: from, tolerance } of swaps) {
+    const fromLightness = Math.max(from[0], from[1], from[2], 0.001);
+    const fromTint = vec3(from[0] / fromLightness, from[1] / fromLightness, from[2] / fromLightness);
+    const amount = float(1)
+      .sub(smoothstep(tolerance * 0.6, tolerance, distance(tint, fromTint)))
+      .mul(hasTint);
+    const shaded = team.mul(pow(lightness.div(fromLightness), 2.2)).min(1);
+    result = mix(result, shaded, amount);
+  }
+  material.colorNode = result;
   return material;
 }
 
