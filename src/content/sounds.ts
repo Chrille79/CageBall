@@ -1,0 +1,44 @@
+/**
+ * Which sound files play for each event. With several files, one is picked at random each time,
+ * so the same thing never sounds exactly the same twice. An empty list plays nothing.
+ * Cut new sounds with tools/cut-sound.py. Paths are relative to the page.
+ */
+export const soundFiles = {
+  /** A normal shot. */
+  shot: [
+    './sounds/shot-1.wav',
+    './sounds/shot-2.wav',
+    './sounds/shot-3.wav',
+    './sounds/shot-4.wav',
+  ],
+  /** A shot charged hard enough, see "Hårt skott från" in the settings. */
+  hardShot: ['./sounds/shot-hard.wav'],
+  /** Passes, both along the ground and lofted. */
+  pass: [
+    './sounds/pass-1.wav',
+    './sounds/pass-2.wav',
+    './sounds/pass-3.wav',
+    './sounds/pass-4.wav',
+    './sounds/pass-5.wav',
+  ],
+  header: ['./sounds/impact.wav'],
+  bicycleKick: ['./sounds/shot-hard.wav'],
+  /** The goalkeeper stops a shot. */
+  save: ['./sounds/impact.wav'],
+  /** Someone gets knocked down by a tackle. */
+  tackle: ['./sounds/impact.wav'],
+  /** The ball bounces on the pitch, the boards or the goal. */
+  bounce: ['./sounds/bounce-1.wav', './sounds/bounce-2.wav'],
+  /** The ball hits the energy field. Waiting for a proper electric zap. */
+  energyField: ['./sounds/bounce-1.wav', './sounds/bounce-2.wav'],
+  /** Waiting for a big goal sound. */
+  goal: [],
+  /** Kickoff. */
+  whistleShort: ['./sounds/whistle-short.wav'],
+  /** Half time, and the last of the three at the final whistle. */
+  whistleLong: ['./sounds/whistle-long.wav'],
+  /** The first two of the three at the final whistle. */
+  whistlePip: ['./sounds/whistle-pip.wav'],
+} as const satisfies Record<string, readonly string[]>;
+
+export type SoundName = keyof typeof soundFiles;

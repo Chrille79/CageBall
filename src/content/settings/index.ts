@@ -16,6 +16,7 @@ import {
   playerAnimationSettings,
   playerSettings,
 } from './player';
+import { soundPitchSettings, soundSettings, soundVolumeSettings } from './sound';
 
 /** Every settings group in the game, in the order the settings panel shows them. */
 export const allSettings: readonly SettingsGroupDef[] = [
@@ -37,4 +38,7 @@ export const allSettings: readonly SettingsGroupDef[] = [
   playerAnimationSettings,
   markerSettings,
   pointerSettings,
+  soundSettings,
+  soundVolumeSettings,
+  soundPitchSettings,
 ];

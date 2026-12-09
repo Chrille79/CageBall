@@ -20,6 +20,7 @@ import { PlayerState } from '../../core/players/PlayerState';
 import { Stamina, type StaminaTimings } from '../../core/players/Stamina';
 import type { PlayerTimings } from '../../core/players/PlayerTimings';
 import type { SettingsStore } from '../../core/settings/Settings';
+import { Signal } from '../../core/Signal';
 import type { Team } from '../../core/Team';
 import type { Ball, BallHolder } from '../ball/Ball';
 import {
@@ -47,6 +48,9 @@ export type DiveSide = 'left' | 'right';
 export class Player implements BallHolder {
   /** The player's rules and state. Subscribe to its events for sound and effects. */
   readonly logic: PlayerLogic;
+
+  /** Raised when a shot leaves the foot. The value is how charged it was, from 0 to 1. */
+  readonly shotFired = new Signal<number>();
 
   /** The sprint bar. Sprinting drains it, resting fills it. */
   readonly stamina: Stamina;
@@ -229,6 +233,7 @@ export class Player implements BallHolder {
       const charged = Math.min(1, Math.max(0, power));
       const speed = this.feel.shotSpeed + (this.feel.fullShotSpeed - this.feel.shotSpeed) * charged;
       this.ball.kick(kickVelocity(this.currentYaw, speed, this.feel.shotLift));
+      this.shotFired.emit(charged);
     }
   }
 

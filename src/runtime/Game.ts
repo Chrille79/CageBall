@@ -10,6 +10,7 @@ import {
 import { SettingsStore } from '../core/settings/Settings';
 import { MatchPhase } from '../core/match/MatchFlow';
 import { ArenaColliders } from './arena/ArenaColliders';
+import { SoundEffects } from './audio/SoundEffects';
 import { readArenaDimensions } from './arena/arenaDimensions';
 import { ArenaVisuals } from './arena/ArenaVisuals';
 import { EnergyFieldEffects } from './arena/EnergyFieldEffects';
@@ -57,12 +58,13 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
   const storage = new SettingsStorage(settings);
   await storage.load();
 
-  const [{ renderer, backend }, physics, characters] = await Promise.all([
+  const [{ renderer, backend }, physics, characters, sounds] = await Promise.all([
     createRenderer(canvas),
     PhysicsWorld.create(),
     CharacterAssets.load(
       [...fixture.home.formation, ...fixture.away.formation].map((slot) => slot.character),
     ),
+    SoundEffects.load(settings),
   ]);
   renderer.shadowMap.enabled = true;
 
@@ -133,6 +135,7 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
 
   // Effects listen to events. Nothing in the ball knows that the field lights up.
   ball.energyFieldHit.subscribe(({ info, point }) => fieldEffects.showHit(point, info.strength));
+  sounds.listenTo(match, ball);
 
   // The arena is rebuilt at most once per frame, however many sliders moved.
   let collidersAreStale = true;
@@ -206,6 +209,7 @@ export async function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement)
     elapsed += frameTime;
 
     input.update();
+    sounds.update();
     teamSelect.update();
     for (const person of people) {
       person.controller.update(frameTime);
