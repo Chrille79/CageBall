@@ -47,6 +47,8 @@ Teknikvalet är avstämt med användaren och låst.
 
 Kommandon: `npm run dev` startar spelet lokalt, `npm test` kör testerna, `npm run build` typkontrollerar och bygger till `dist/`.
 
+Nya figurer från Mixamo laddas ner som FBX Binary i T-pose och läggs som `public/characters/<namn>/model.fbx`. Krymp dem med `python tools/shrink-model.py public/characters/<namn>/model.fbx` (kräver Python och Pillow), annars blir länken tung att ladda.
+
 Publicering: varje push till `main` på GitHub (`Chrille79/CageBall`) kör testerna, bygger och lägger ut spelet på https://chrille79.github.io/CageBall/ via `.github/workflows/publish.yml`.
 
 Core hålls rent på två sätt: `tsconfig.core.json` saknar webbläsarens typer, och `tests/architecture.test.ts` underkänner importer ut ur `src/core/`.
