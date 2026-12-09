@@ -14,6 +14,7 @@ import { ShotCharge } from '../../core/players/ShotCharge';
 import type { SettingsStore } from '../../core/settings/Settings';
 import type { Ball } from '../ball/Ball';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import { bodySized } from './bodySize';
 import type { Player } from './Player';
 
 /** What the computer needs to know about the match to steer a player. */
@@ -59,9 +60,9 @@ export class AiController {
     player: Player,
     seed: number,
   ) {
-    this.tuning = settings.values(aiSettings);
-    this.keeping = settings.values(keeperSettings);
-    this.feel = settings.values(playerSettings);
+    this.tuning = bodySized(settings, aiSettings);
+    this.keeping = bodySized(settings, keeperSettings);
+    this.feel = bodySized(settings, playerSettings);
     this.match = match;
     this.player = player;
     this.brain = new PlayerBrain(seed);

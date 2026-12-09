@@ -8,6 +8,7 @@ import type { SettingsStore } from '../../core/settings/Settings';
 import { MatchPhase } from '../../core/match/MatchFlow';
 import { Team } from '../../core/Team';
 import type { Match } from '../match/Match';
+import { bodySized } from '../players/bodySize';
 import type { HumanController } from '../players/HumanController';
 import './matchHud.css';
 
@@ -45,7 +46,7 @@ export class MatchHud {
     match: Match,
     camera: PerspectiveCamera,
   ) {
-    this.pointer = settings.values(pointerSettings);
+    this.pointer = bodySized(settings, pointerSettings);
     this.match = match;
     this.overlay = overlay;
     this.camera = camera;

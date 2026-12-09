@@ -12,6 +12,7 @@ import { palette, type Rgb } from '../../content/palette';
 import { markerSettings } from '../../content/settings/match';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { glowColor, settingUniforms } from '../settings/settingUniforms';
+import { bodySized, isPlayerSizeChange } from './bodySize';
 import type { HumanController } from './HumanController';
 
 const STEPS_AROUND = 64;
@@ -54,7 +55,7 @@ export class ControlMarker {
     camera: Camera,
   ) {
     this.camera = camera;
-    this.look = settings.values(markerSettings);
+    this.look = bodySized(settings, markerSettings);
     this.controller = controller;
 
     // Drawn with the see-through things, after the grass. Otherwise the grass, which lies
@@ -86,11 +87,12 @@ export class ControlMarker {
 
     this.unsubscribe.push(
       settings.changed.subscribe((change) => {
-        if (change.groupId === markerSettings.id && SHAPE_KEYS.has(change.key)) {
+        const resized = isPlayerSizeChange(change);
+        if (resized || (change.groupId === markerSettings.id && SHAPE_KEYS.has(change.key))) {
           this.mesh.geometry.dispose();
           this.mesh.geometry = this.buildRing();
         }
-        if (change.groupId === markerSettings.id && BAR_SHAPE_KEYS.has(change.key)) {
+        if (resized || (change.groupId === markerSettings.id && BAR_SHAPE_KEYS.has(change.key))) {
           this.sprintBar.geometry.dispose();
           this.sprintBar.geometry = this.buildBar();
         }

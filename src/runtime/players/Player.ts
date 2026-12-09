@@ -20,6 +20,7 @@ import { PlayerState } from '../../core/players/PlayerState';
 import { Stamina, type StaminaTimings } from '../../core/players/Stamina';
 import type { PlayerTimings } from '../../core/players/PlayerTimings';
 import type { SettingsStore } from '../../core/settings/Settings';
+import { bodySized, isPlayerSizeChange, playerSize } from './bodySize';
 import { Signal } from '../../core/Signal';
 import type { Team } from '../../core/Team';
 import type { Ball, BallHolder } from '../ball/Ball';
@@ -70,6 +71,7 @@ export class Player implements BallHolder {
   private readonly keeping;
   private readonly highBall;
   private readonly ballFeel;
+  private readonly size: () => number;
   private readonly physics: PhysicsWorld;
   private readonly ball: Ball;
   private readonly everyone: readonly Player[];
@@ -100,9 +102,11 @@ export class Player implements BallHolder {
     role: PlayerRole,
     everyone: readonly Player[],
   ) {
-    this.feel = settings.values(playerSettings);
-    this.keeping = settings.values(keeperSettings);
-    this.highBall = settings.values(highBallSettings);
+    // Lengths on the body grow and shrink with the player size.
+    this.feel = bodySized(settings, playerSettings);
+    this.keeping = bodySized(settings, keeperSettings);
+    this.highBall = bodySized(settings, highBallSettings);
+    this.size = playerSize(settings);
     this.ballFeel = settings.values(ballSettings);
     this.physics = physics;
     this.ball = ball;
@@ -114,9 +118,11 @@ export class Player implements BallHolder {
     this.body = physics.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().lockRotations().setCanSleep(false),
     );
-    const halfHeight = playerBody.height / 2;
+    const size = this.size();
+    const halfHeight = (playerBody.height * size) / 2;
+    const radius = playerBody.radius * size;
     this.collider = physics.world.createCollider(
-      RAPIER.ColliderDesc.capsule(halfHeight - playerBody.radius, playerBody.radius)
+      RAPIER.ColliderDesc.capsule(halfHeight - radius, radius)
         .setTranslation(0, halfHeight, 0)
         .setMass(playerBody.mass)
         // No friction, so players slide along walls and each other instead of sticking.
@@ -127,6 +133,12 @@ export class Player implements BallHolder {
         .setCollisionGroups(PLAYER_COLLISION_GROUPS),
       this.body,
     );
+
+    settings.changed.subscribe((change) => {
+      if (isPlayerSizeChange(change)) {
+        this.fitBodyToSize();
+      }
+    });
 
     this.logic = new PlayerLogic(this.timings());
     this.logic.ballLost.subscribe(() => this.ball.releaseFrom(this));
@@ -530,6 +542,17 @@ export class Player implements BallHolder {
     this.currentYaw = turnTowards(this.currentYaw, yawOf(toBall), this.feel.turnSpeed * deltaTime);
   }
 
+  /** Gives the invisible body the current player size. The feet stay on the ground. */
+  private fitBodyToSize(): void {
+    const size = this.size();
+    const halfHeight = (playerBody.height * size) / 2;
+    const radius = playerBody.radius * size;
+    this.collider.setShape(new RAPIER.Capsule(halfHeight - radius, radius));
+    this.collider.setTranslationWrtParent({ x: 0, y: halfHeight, z: 0 });
+    // The same weight at any size, so a big player is not harder to push around.
+    this.collider.setMass(playerBody.mass);
+  }
+
   private tryPickUpBall(): void {
     if (this.ball.holder || !this.logic.canTakeBall) {
       return;
@@ -540,7 +563,7 @@ export class Player implements BallHolder {
     const height = ball.y - own.y;
     const diving = this.logic.state === PlayerState.Diving;
     const reach = diving ? this.keeping.saveReach : this.feel.controlRadius;
-    const maxHeight = diving ? this.keeping.saveHeight : MAX_PICKUP_HEIGHT;
+    const maxHeight = diving ? this.keeping.saveHeight : MAX_PICKUP_HEIGHT * this.size();
     const x = ball.x - own.x;
     const z = ball.z - own.z;
     if (height > maxHeight || x * x + z * z > reach * reach) {
@@ -594,10 +617,10 @@ export class Player implements BallHolder {
       }
 
       const theirs = other.position;
-      const reach = this.feel.tackleHitRadius + playerBody.radius;
+      const reach = this.feel.tackleHitRadius + playerBody.radius * this.size();
       const x = theirs.x - own.x;
       const z = theirs.z - own.z;
-      if (x * x + z * z > reach * reach || Math.abs(theirs.y - own.y) > playerBody.height) {
+      if (x * x + z * z > reach * reach || Math.abs(theirs.y - own.y) > playerBody.height * this.size()) {
         continue;
       }
 

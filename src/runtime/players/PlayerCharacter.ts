@@ -1,5 +1,6 @@
 import {
   AnimationMixer,
+  Group,
   LoopOnce,
   LoopRepeat,
   type AnimationAction,
@@ -17,6 +18,7 @@ import { smoothDamp } from '../../core/camera/CameraFraming';
 import { forwardOf } from '../../core/players/PlayerMotion';
 import { PlayerState } from '../../core/players/PlayerState';
 import type { SettingsStore } from '../../core/settings/Settings';
+import { bodySized, isPlayerSizeChange, playerSize } from './bodySize';
 import type { CharacterAssets } from './CharacterAssets';
 import type { Player } from './Player';
 
@@ -124,14 +126,24 @@ export class PlayerCharacter {
     teamColor: Rgb,
   ) {
     this.player = player;
-    this.timing = settings.values(playerAnimationSettings);
+    this.timing = bodySized(settings, playerAnimationSettings);
     this.feel = settings.values(playerSettings);
     this.highBall = settings.values(highBallSettings);
     this.weights.locomotion = 1;
 
     const model = assets.create(characterId, teamColor);
     const clips = assets.clipsOf(characterId);
-    player.root.add(model);
+    // The model grows and shrinks with the player size, from the feet.
+    const sized = new Group();
+    sized.add(model);
+    player.root.add(sized);
+    const size = playerSize(settings);
+    sized.scale.setScalar(size());
+    settings.changed.subscribe((change) => {
+      if (isPlayerSizeChange(change)) {
+        sized.scale.setScalar(size());
+      }
+    });
     this.mixer = new AnimationMixer(model);
 
     const action = (name: AnimationName, loops: boolean): AnimationAction => {

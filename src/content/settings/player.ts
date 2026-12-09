@@ -5,6 +5,14 @@ import { defineSettings } from '../../core/settings/Settings';
  * The physics engine is a different one here, so they may need tuning again.
  */
 export const playerSettings = defineSettings('player', 'Spelare', {
+  size: {
+    label: 'Spelarstorlek',
+    description:
+      'Hur stora alla spelare är. 1 = vanlig storlek, 1.3 = 30 % större. Allt som mäts mot kroppen följer med, som räckvidd, nickhöjd, tacklingar och målvaktens kast, så att det alltid stämmer med figuren. Värdena för dem i panelen gäller för storlek 1. Farten ändras inte.',
+    min: 0.6,
+    max: 2,
+    default: 1,
+  },
   walkSpeed: {
     label: 'Fart utan sprint',
     description: 'Hur fort spelaren springer utan sprint, i meter per sekund.',
