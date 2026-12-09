@@ -13,6 +13,7 @@ const tuning: AiTuning = {
   shootDistance: 10,
   shotChargeChance: 0,
   bicycleKickChance: 0,
+  crossChance: 0,
   shotSpread: 0.7,
   pressureDistance: 4,
   passMinDistance: 3,
@@ -336,6 +337,65 @@ describe('PlayerBrain', () => {
 
       expect(decision.action).toBe(AiAction.HeadPass);
       expect(decision.aim.x).toBe(1);
+    });
+  });
+
+  describe('lofted passes', () => {
+    const decideWith = (team: AiPlayerInfo[], opponents: AiPlayerInfo[], custom: Partial<AiTuning>) => {
+      const holder = team.find((player) => player.hasBall);
+      return new PlayerBrain(1).decide(snapshot(0, team, opponents, holder?.position ?? ZERO), {
+        ...tuning,
+        ...custom,
+      });
+    };
+
+    it('crosses to a teammate near the goal', () => {
+      const decision = decideWith([at(-2, 8, withBall), at(14, 1)], [at(-15, 0)], { crossChance: 1 });
+
+      expect(decision.action).toBe(AiAction.Pass);
+      expect(decision.loftTo).toEqual(vec3(14, 0, 1));
+    });
+
+    it('never crosses when the chance is 0', () => {
+      const decision = decideWith([at(-2, 8, withBall), at(14, 1)], [at(-15, 0)], { crossChance: 0 });
+
+      expect(decision.loftTo).toBeUndefined();
+    });
+
+    it('lifts the ball over an opponent who blocks the only pass', () => {
+      const team = [at(-5, 0, withBall), at(5, 0)];
+      const blocked = [at(-2, 0.2)];
+
+      const along = decideWith(team, blocked, { crossChance: 0 });
+      const over = decideWith(team, blocked, { crossChance: 1 });
+
+      expect(along.loftTo).toBeUndefined();
+      expect(over.action).toBe(AiAction.Pass);
+      expect(over.loftTo).toEqual(vec3(5, 0, 0));
+    });
+
+    it('decides once each time it gets the ball', () => {
+      const brain = new PlayerBrain(3);
+      const custom = { ...tuning, crossChance: 0.5 };
+      const withIt = snapshot(0, [at(-2, 8, withBall), at(14, 1)], [at(-15, 0)], vec3(-2, 0, 8));
+      const without = snapshot(0, [at(-2, 8), at(14, 1)], [at(-15, 0)], vec3(0, 0, 0));
+
+      let changedWhileHolding = false;
+      let crossedSometimes = false;
+      let keptSometimes = false;
+      for (let possession = 0; possession < 40; possession++) {
+        const first = brain.decide(withIt, custom).loftTo !== undefined;
+        for (let i = 0; i < 5; i++) {
+          changedWhileHolding ||= (brain.decide(withIt, custom).loftTo !== undefined) !== first;
+        }
+        crossedSometimes ||= first;
+        keptSometimes ||= !first;
+        brain.decide(without, custom);
+      }
+
+      expect(changedWhileHolding).toBe(false);
+      expect(crossedSometimes).toBe(true);
+      expect(keptSometimes).toBe(true);
     });
   });
 });

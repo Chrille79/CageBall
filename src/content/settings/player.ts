@@ -127,6 +127,39 @@ export const playerSettings = defineSettings('player', 'Spelare', {
     default: 40,
     step: 1,
   },
+  loftedPassHoldTime: {
+    label: 'Lyftpassning: håll in',
+    description:
+      'Håll passknappen så här länge, i sekunder, så lyfts passningen över alla och landar på lagkamratens huvud. Ett snabbt tryck är en vanlig passning längs marken.',
+    min: 0.1,
+    max: 1,
+    default: 0.25,
+  },
+  loftedPassPeak: {
+    label: 'Lyftpassning: höjd',
+    description: 'Hur högt upp en lyftpassning går på vägen, i meter. Högre = längre tid i luften.',
+    min: 1.5,
+    max: 10,
+    default: 4,
+    step: 0.1,
+  },
+  loftedPassArrival: {
+    label: 'Lyftpassning: höjd vid lagkamraten',
+    description:
+      'Hur högt bollen är när den når lagkamraten, i meter över fötterna. 1,7 = huvudhöjd, perfekt för en nick. 0,3 = ner mot fötterna.',
+    min: 0.2,
+    max: 3,
+    default: 1.7,
+  },
+  loftedPassDistance: {
+    label: 'Lyftpassning utan mottagare',
+    description:
+      'Hur långt en lyftpassning går när ingen lagkamrat finns åt det hållet, i meter.',
+    min: 5,
+    max: 40,
+    default: 15,
+    step: 0.5,
+  },
   shotSpeed: {
     label: 'Skottkraft, snabbt tryck',
     description:

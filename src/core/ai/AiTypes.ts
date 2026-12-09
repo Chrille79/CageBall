@@ -71,6 +71,11 @@ export interface AiDecision {
    * player holds the ball while the shot charges, just like a person holding the button.
    */
   readonly power?: number;
+  /**
+   * Set for a lofted pass: the point on the pitch where the ball should come down. The ball
+   * goes over everyone on the way and arrives at a teammate's head.
+   */
+  readonly loftTo?: Vec3;
 }
 
 /** The decision to stand still and do nothing. */
@@ -90,6 +95,12 @@ export interface AiTuning {
    * the farther from the goal it is taken, up to full power at the shooting distance.
    */
   readonly shotChargeChance: number;
+  /**
+   * How often a player with the ball looks for a lofted pass, 0 (never) to 1 (always):
+   * a cross to a teammate near the goal, or over the opponents when no pass along the
+   * ground is free. Decided once each time the player gets the ball.
+   */
+  readonly crossChance: number;
   /** How often a high ball near the goal is taken with a bicycle kick, 0 (never) to 1 (always). */
   readonly bicycleKickChance: number;
   /** How much of the goal's width shots are spread over, 0 to 1. */

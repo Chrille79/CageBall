@@ -1,10 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Group } from 'three/webgpu';
 import { playerBody } from '../../content/characters';
+import { ballSettings } from '../../content/settings/ball';
 import { highBallSettings, keeperSettings, playerSettings } from '../../content/settings/player';
 import { deltaAngle } from '../../core/camera/CameraFraming';
 import { PlayerRole } from '../../core/ai/AiTypes';
 import type { Vec3 } from '../../core/math/Vec3';
+import { loftedKick } from '../../core/ball/LoftedKick';
 import { inHighBallZone } from '../../core/players/HighBall';
 import { PlayerLogic } from '../../core/players/PlayerLogic';
 import {
@@ -24,7 +26,7 @@ import {
   PLAYER_COLLISION_GROUPS,
   PLAYER_WITH_BALL_COLLISION_GROUPS,
 } from '../physics/collisionGroups';
-import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import { FIXED_TIME_STEP, type PhysicsWorld } from '../physics/PhysicsWorld';
 
 /** The ball can only be taken when it is lower than this above the player's feet, in meters. */
 const MAX_PICKUP_HEIGHT = 1.2;
@@ -63,6 +65,8 @@ export class Player implements BallHolder {
   private readonly feel;
   private readonly keeping;
   private readonly highBall;
+  private readonly ballFeel;
+  private readonly physics: PhysicsWorld;
   private readonly ball: Ball;
   private readonly everyone: readonly Player[];
   private readonly body: RAPIER.RigidBody;
@@ -95,6 +99,8 @@ export class Player implements BallHolder {
     this.feel = settings.values(playerSettings);
     this.keeping = settings.values(keeperSettings);
     this.highBall = settings.values(highBallSettings);
+    this.ballFeel = settings.values(ballSettings);
+    this.physics = physics;
     this.ball = ball;
     this.team = team;
     this.role = role;
@@ -173,6 +179,42 @@ export class Player implements BallHolder {
     this.face(direction);
     if (this.logic.tryPass()) {
       this.ball.kick(kickVelocity(this.currentYaw, this.feel.passSpeed, this.feel.passLift));
+    }
+  }
+
+  /**
+   * Lifts the ball in an arc that comes down at `target` at the height set for lofted passes,
+   * over anyone in the way. With `targetVelocity` it aims where a running teammate will be
+   * when the ball arrives. Does nothing without the ball.
+   */
+  loftedPass(target: Vec3, targetVelocity: Vec3 = { x: 0, y: 0, z: 0 }): void {
+    if (!this.logic.canKick) {
+      return;
+    }
+
+    const flight = {
+      gravity: -this.physics.world.gravity.y * this.ballFeel.gravityScale,
+      drag: this.ballFeel.airDrag,
+      step: FIXED_TIME_STEP,
+    };
+    const from = this.ball.position;
+    const arrival = this.body.translation().y + this.feel.loftedPassArrival;
+    const peak = this.feel.loftedPassPeak;
+    const at = (time: number): Vec3 => ({
+      x: target.x + targetVelocity.x * time,
+      y: arrival,
+      z: target.z + targetVelocity.z * time,
+    });
+    // Work out the flight time first, then aim where the teammate will be by then.
+    const kick = loftedKick(from, at(loftedKick(from, at(0), peak, flight).time), peak, flight);
+
+    const own = this.body.translation();
+    const end = at(kick.time);
+    if ((end.x - own.x) ** 2 + (end.z - own.z) ** 2 >= 0.0001) {
+      this.currentYaw = yawOf({ x: end.x - own.x, y: 0, z: end.z - own.z });
+    }
+    if (this.logic.tryPass()) {
+      this.ball.kick(kick.velocity);
     }
   }
 

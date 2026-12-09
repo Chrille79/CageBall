@@ -41,6 +41,8 @@ export class PlayerBrain {
   private readonly random: SeededRandom;
   /** Whether the goalkeeper fails to react to the shot that is on its way. Decided once per shot. */
   private missesShot: boolean | undefined;
+  /** Whether the player looks for a lofted pass this time they have the ball. */
+  private loftsThisTime: boolean | undefined;
 
   constructor(seed: number) {
     this.random = new SeededRandom(seed);
@@ -50,6 +52,10 @@ export class PlayerBrain {
     const self = selfOf(snapshot);
     if (!self.canAct) {
       return NO_DECISION;
+    }
+
+    if (!self.hasBall) {
+      this.loftsThisTime = undefined;
     }
 
     if (self.hasBall) {
@@ -105,12 +111,27 @@ export class PlayerBrain {
       return { move: flatDirection(toGoal), sprint: true, action: AiAction.Shoot, aim, power };
     }
 
+    this.loftsThisTime ??=
+      tuning.crossChance > 0 && this.random.next() < tuning.crossChance;
+    if (this.loftsThisTime) {
+      const cross = bestCrossTarget(snapshot, tuning, self);
+      if (cross) {
+        return loftedPass(self, cross, toGoal);
+      }
+    }
+
     const nearest = nearestOf(snapshot.opponents, self.position);
     if (nearest.player && nearest.distance < tuning.pressureDistance) {
       const target = bestPassTarget(snapshot, tuning, self, -3);
       if (target) {
         const aim = flatDirection(sub(target.position, self.position));
         return { move: flatDirection(toGoal), sprint: true, action: AiAction.Pass, aim };
+      }
+
+      // Every lane along the ground is blocked: lift it over them.
+      const over = this.loftsThisTime ? bestPassTarget(snapshot, tuning, self, -3, true) : undefined;
+      if (over) {
+        return loftedPass(self, over, toGoal);
       }
     }
 
@@ -304,11 +325,62 @@ function indexOfChaser(snapshot: AiSnapshot, target: Vec3): number {
   return best;
 }
 
+/** A lofted pass that comes down where the teammate stands. */
+function loftedPass(self: AiPlayerInfo, mate: AiPlayerInfo, toGoal: Vec3): AiDecision {
+  return {
+    move: flatDirection(toGoal),
+    sprint: true,
+    action: AiAction.Pass,
+    aim: flatDirection(sub(mate.position, self.position)),
+    loftTo: flat(mate.position),
+  };
+}
+
+/**
+ * The teammate to cross to: one close enough to the goal to head it in, a good bit away
+ * from the player with the ball. The closer to the goal and the more space, the better.
+ * Opponents in between do not matter, the ball goes over them.
+ */
+function bestCrossTarget(
+  snapshot: AiSnapshot,
+  tuning: AiTuning,
+  self: AiPlayerInfo,
+): AiPlayerInfo | undefined {
+  const goal = goalCenter(snapshot, snapshot.attackDirection);
+  let best: AiPlayerInfo | undefined;
+  let bestScore = -Infinity;
+  snapshot.teammates.forEach((mate, i) => {
+    if (i === snapshot.selfIndex || mate.role === PlayerRole.Goalkeeper || !mate.canAct) {
+      return;
+    }
+
+    const toGoal = length(flat(sub(goal, mate.position)));
+    const away = length(flat(sub(mate.position, self.position)));
+    if (toGoal > tuning.shootDistance || away < tuning.passMinDistance * 2) {
+      return;
+    }
+
+    const space = nearestOf(snapshot.opponents, mate.position).distance;
+    const score = Math.min(space, 6) - toGoal;
+    if (score > bestScore) {
+      bestScore = score;
+      best = mate;
+    }
+  });
+
+  return best;
+}
+
+/**
+ * The best teammate to pass to. Along the ground a pass needs a free lane,
+ * `overTheTop` is for a lofted pass that goes over anyone in the way.
+ */
 function bestPassTarget(
   snapshot: AiSnapshot,
   tuning: AiTuning,
   self: AiPlayerInfo,
   minScore: number,
+  overTheTop = false,
 ): AiPlayerInfo | undefined {
   let best: AiPlayerInfo | undefined;
   let bestScore = minScore;
@@ -320,7 +392,7 @@ function bestPassTarget(
     const toMate = flat(sub(mate.position, self.position));
     if (
       length(toMate) < tuning.passMinDistance ||
-      laneIsBlocked(snapshot, self.position, mate.position)
+      (!overTheTop && laneIsBlocked(snapshot, self.position, mate.position))
     ) {
       return;
     }

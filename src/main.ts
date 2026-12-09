@@ -24,7 +24,7 @@ async function start(): Promise<void> {
   }
 
   const renderer = game.backend === 'webgpu' ? 'WebGPU' : 'WebGL (reservläge)';
-  status.textContent = `Handkontroll: spak = spring · RT = sprint · A = pass · B = skott (håll in = hårdare) · X = tackling (målvakt: kasta sig) · hög boll: B = nick, A = nickpass, X = cykelspark · LB eller A utan boll = byt spelare · Y = ny avspark  |  Tangentbord: WASD · Skift · J · K · L · Q · R  |  1 och 2: kameravy · T: välj lag · P: inställningar · ${renderer}`;
+  status.textContent = `Handkontroll: spak = spring · RT = sprint · A = pass (håll in = lyft) · B = skott (håll in = hårdare) · X = tackling (målvakt: kasta sig) · hög boll: B = nick, A = nickpass, X = cykelspark · LB eller A utan boll = byt spelare · Y = ny avspark  |  Tangentbord: WASD · Skift · J · K · L · Q · R  |  1 och 2: kameravy · T: välj lag · P: inställningar · ${renderer}`;
 }
 
 start().catch((error: unknown) => {

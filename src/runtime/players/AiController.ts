@@ -203,7 +203,11 @@ export class AiController {
     switch (decision.action) {
       case AiAction.Pass:
         this.cancelCharge();
-        this.player.pass(decision.aim);
+        if (decision.loftTo) {
+          this.player.loftedPass(decision.loftTo);
+        } else {
+          this.player.pass(decision.aim);
+        }
         break;
       case AiAction.Shoot: {
         const power = decision.power ?? 0;

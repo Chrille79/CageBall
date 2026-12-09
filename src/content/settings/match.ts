@@ -56,6 +56,14 @@ export const aiSettings = defineSettings('ai', 'Datorspelare', {
     max: 1,
     default: 0.6,
   },
+  crossChance: {
+    label: 'Datorn slår inlägg',
+    description:
+      'Hur ofta datorn letar efter en lyftpassning när den får bollen: ett inlägg till en lagkamrat nära mål, eller över motståndarna när ingen passning längs marken går fram. 0 = aldrig, 1 = varje gång.',
+    min: 0,
+    max: 1,
+    default: 0.35,
+  },
   bicycleKickChance: {
     label: 'Datorn tar cykelspark',
     description:

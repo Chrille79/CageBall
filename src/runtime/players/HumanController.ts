@@ -6,6 +6,7 @@ import type { Vec3 } from '../../core/math/Vec3';
 import { BufferedPress } from '../../core/players/HighBall';
 import { forwardOf, stickToWorld } from '../../core/players/PlayerMotion';
 import { ShotCharge } from '../../core/players/ShotCharge';
+import { TapOrHold } from '../../core/players/TapOrHold';
 import { pickClosest, pickInDirection } from '../../core/players/TargetPicking';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { Signal } from '../../core/Signal';
@@ -39,6 +40,9 @@ export class HumanController {
   private readonly highBall;
   private readonly forward = new Vector3();
 
+  /** The pass button with the ball: a tap passes along the ground, a hold lifts the ball. */
+  private readonly passButton: TapOrHold;
+
   /** A press of the shot button without the ball, waiting a moment for a high ball to head. */
   private readonly headerPress: BufferedPress;
   private current: Player;
@@ -61,6 +65,7 @@ export class HumanController {
     this.controls = settings.values(controlSettings);
     this.feel = settings.values(playerSettings);
     this.shotCharge = new ShotCharge(this.feel.shotChargeTime);
+    this.passButton = new TapOrHold(this.feel.loftedPassHoldTime);
     this.highBall = settings.values(highBallSettings);
     this.headerPress = new BufferedPress(this.highBall.headerBufferTime);
 
@@ -85,6 +90,7 @@ export class HumanController {
       this.current.setMove({ x: 0, y: 0, z: 0 });
       this.current.setSprint(false);
       this.shotCharge.cancel();
+      this.passButton.cancel();
       this.headerPress.clear();
       return;
     }
@@ -112,8 +118,18 @@ export class HumanController {
     player.setMove(direction);
     player.setSprint(commands.sprint);
 
-    if (commands.pass && !passSwitches) {
-      this.pass(direction, passHeads);
+    if (passHeads) {
+      this.pass(direction, 'header');
+    }
+    this.passButton.holdTime = this.feel.loftedPassHoldTime;
+    const passKind = this.passButton.update(
+      deltaTime,
+      commands.pass,
+      commands.passHeld,
+      player.hasBall && player.canAct,
+    );
+    if (passKind) {
+      this.pass(direction, passKind === 'hold' ? 'lofted' : 'ground');
     }
     this.shotCharge.chargeTime = this.feel.shotChargeTime;
     const power = this.shotCharge.update(
@@ -180,6 +196,7 @@ export class HumanController {
 
     this.current = next;
     this.shotCharge.cancel();
+    this.passButton.cancel();
     this.match.setComputerPaused(next, true);
     this.playerChanged.emit(next);
   }
@@ -215,10 +232,10 @@ export class HumanController {
   }
 
   /**
-   * Passes to the teammate the stick points at, or straight ahead if nobody is there.
-   * With `header` the pass is a header of a high ball instead of a kick.
+   * Passes to the teammate the stick points at, or straight ahead if nobody is there:
+   * along the ground, lofted to arrive at the teammate's head, or as a header of a high ball.
    */
-  private pass(stickDirection: Vec3, header: boolean): void {
+  private pass(stickDirection: Vec3, kind: 'ground' | 'lofted' | 'header'): void {
     const player = this.current;
     const pointing = stickDirection.x * stickDirection.x + stickDirection.z * stickDirection.z > 0.04;
     const wanted = pointing ? stickDirection : forwardOf(player.yaw);
@@ -233,8 +250,12 @@ export class HumanController {
 
     const target = mates[index];
     if (!target) {
-      if (header) {
+      if (kind === 'header') {
         player.header(wanted, true);
+      } else if (kind === 'lofted') {
+        const size = Math.hypot(wanted.x, wanted.z);
+        const reach = this.feel.loftedPassDistance / Math.max(size, 0.0001);
+        player.loftedPass({ x: own.x + wanted.x * reach, y: own.y, z: own.z + wanted.z * reach });
       } else {
         player.pass();
       }
@@ -245,10 +266,14 @@ export class HumanController {
     const toTarget = { x: theirs.x - own.x, y: 0, z: theirs.z - own.z };
     const hadBall = player.hasBall;
     let passed: boolean;
-    if (header) {
+    if (kind === 'header') {
       passed = player.header(toTarget, true);
     } else {
-      player.pass(toTarget);
+      if (kind === 'lofted') {
+        player.loftedPass(theirs, target.velocity);
+      } else {
+        player.pass(toTarget);
+      }
       passed = hadBall && !player.hasBall;
     }
 
