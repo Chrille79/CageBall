@@ -43,6 +43,7 @@ export class TeamSelect {
   private readonly startButton: HTMLButtonElement;
   /** What every gamepad held last frame, so that a held button or stick counts only once. */
   private readonly padHeld = new Map<number, Set<string>>();
+  private lastPointerType = 'mouse';
   private isOpen = false;
 
   constructor(
@@ -74,7 +75,12 @@ export class TeamSelect {
       list.className = 'team-select__people';
       box.append(heading, list);
       if (team !== undefined) {
-        box.addEventListener('click', () => this.toggleTouchTeam(team));
+        box.addEventListener('pointerdown', (event) => {
+          this.lastPointerType = event.pointerType;
+        });
+        box.addEventListener('click', () =>
+          this.togglePointerTeam(team, this.lastPointerType === 'touch' ? TOUCH : KEYBOARD),
+        );
       }
       row.append(box);
       return list;
@@ -192,18 +198,18 @@ export class TeamSelect {
     }
   }
 
-  private toggleTouchTeam(team: Team): void {
-    const existing = this.lobby.seats.find((seat) => seat.device === TOUCH);
+  private togglePointerTeam(team: Team, device: InputDevice): void {
+    const existing = this.lobby.seats.find((seat) => seat.device === device);
     if (existing?.team === team) {
-      this.lobby.leave(TOUCH);
+      this.lobby.leave(device);
       return;
     }
     if (!existing) {
-      this.lobby.join(TOUCH);
+      this.lobby.join(device);
     }
     const step: -1 | 1 = team === Team.Home ? -1 : 1;
-    this.lobby.move(TOUCH, step);
-    this.lobby.move(TOUCH, step);
+    this.lobby.move(device, step);
+    this.lobby.move(device, step);
   }
 
   private draw(): void {

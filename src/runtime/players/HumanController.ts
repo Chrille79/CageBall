@@ -213,12 +213,14 @@ export class HumanController {
     if (commands.shoot && !player.hasBall) {
       this.headerPress.press();
     }
-    if (this.headerPress.waiting && player.header(this.aimAtGoal(aimDirection), false)) {
+    const headedNow =
+      this.headerPress.waiting && player.header(this.aimAtGoal(aimDirection), false);
+    if (headedNow) {
       this.headerPress.clear();
     }
     this.headerPress.tick(deltaTime);
 
-    if (commands.tackle) {
+    if (commands.tackle && !headedNow && !player.hasBall) {
       // The goalkeeper throws themselves instead of tackling. A high ball close by is taken
       // with a bicycle kick, if the timing is right. Otherwise it is an ordinary tackle.
       if (player.role === PlayerRole.Goalkeeper) {

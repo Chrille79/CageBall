@@ -39,8 +39,11 @@ const KEYS = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   sprint: ['ShiftLeft', 'ShiftRight'],
-  pass: ['KeyJ'],
-  loftedPass: ['KeyI'],
+  /** Context button: shoots with the ball (hold to aim & charge), tackles without it. */
+  action: ['Space'],
+  /** Passes with the ball (hold to aim), switches player without it. */
+  pass: ['KeyE', 'KeyX', 'KeyJ'],
+  loftedPass: ['KeyF', 'KeyC', 'KeyI'],
   shoot: ['KeyK'],
   tackle: ['KeyL'],
   switchPlayer: ['KeyQ'],
@@ -127,9 +130,11 @@ export class PlayerInput {
     let passHeld = held(KEYS.pass);
     let loftedPass = pressed(KEYS.loftedPass);
     let loftedPassHeld = held(KEYS.loftedPass);
-    let shoot = pressed(KEYS.shoot);
-    let shootHeld = held(KEYS.shoot);
-    let tackle = pressed(KEYS.tackle);
+    const actionPressed = pressed(KEYS.action);
+    const actionHeld = held(KEYS.action);
+    let shoot = pressed(KEYS.shoot) || actionPressed;
+    let shootHeld = held(KEYS.shoot) || actionHeld;
+    let tackle = pressed(KEYS.tackle) || actionPressed;
     let switchPlayer = pressed(KEYS.switchPlayer);
     this.pressedKeys.clear();
 

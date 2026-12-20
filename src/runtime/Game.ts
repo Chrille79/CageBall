@@ -23,13 +23,14 @@ import { ReplayWipe } from './replay/ReplayWipe';
 import { Ball } from './ball/Ball';
 import { BallTrail } from './ball/BallTrail';
 import { MatchCamera } from './camera/MatchCamera';
+import { KeyHints } from './hud/KeyHints';
 import { MatchHud } from './hud/MatchHud';
 import { TeamSelect } from './hud/TeamSelect';
 import { Match } from './match/Match';
 import { createRenderer, type RendererBackend } from './createRenderer';
 import { ButtonInput, GamepadButton } from './input/ButtonInput';
 import { GamepadRumble } from './input/GamepadRumble';
-import { hasTouchScreen, TOUCH } from './input/InputDevice';
+import { hasTouchScreen, KEYBOARD, TOUCH } from './input/InputDevice';
 import { PlayerInput } from './input/PlayerInput';
 import { TouchControls } from './input/TouchControls';
 import { PhysicsWorld } from './physics/PhysicsWorld';
@@ -173,6 +174,7 @@ export async function startGame(
   };
 
   const hud = new MatchHud(overlay, settings, match, camera.camera, openTeamSelect);
+  const keyHints = new KeyHints(overlay);
   const teamSelect = new TeamSelect(overlay, window, match, MAX_PEOPLE, startMatch);
   const touchControls = new TouchControls(overlay, {
     onSwitchCamera: () => camera.showNextView(),
@@ -257,6 +259,18 @@ export async function startGame(
       }
     },
   });
+  input.bind({
+    keys: ['Enter'],
+    onPress: () => {
+      if (replay.freezesMatch) {
+        replay.skip();
+      } else if (teamSelect.open) {
+        startMatch();
+      } else if (match.flow.phase === MatchPhase.Finished) {
+        openTeamSelect();
+      }
+    },
+  });
   input.bind({ keys: ['Digit1', 'Numpad1'], onPress: () => camera.showView(1) });
   input.bind({ keys: ['Digit2', 'Numpad2'], onPress: () => camera.showView(2) });
   input.bind({ buttons: [GamepadButton.View], onPress: () => camera.showNextView() });
@@ -329,6 +343,11 @@ export async function startGame(
     if (showTouch) {
       touchControls.syncPlayer(touchPerson.controller.player);
     }
+    const keyboardPerson = people.find((person) => person.device === KEYBOARD);
+    keyHints.sync(
+      keyboardPerson !== undefined && !teamSelect.open && match.inPlay && !replay.showsReplay,
+      keyboardPerson?.controller.player,
+    );
     hud.peopleHidden = replay.showsReplay;
     hud.update(elapsed);
     picture.render();

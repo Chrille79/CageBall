@@ -31,12 +31,12 @@ export const lobbyTexts = {
   /** In front of each person's name. `{number}` becomes 1, 2, 3 or 4. */
   person: 'Spelare {number}',
   empty: 'Datorn styr',
-  tapToPick: 'Tryck på ett lag för att spela med pekskärm',
+  tapToPick: 'Klicka eller tryck på ett lag för att gå med',
   startMatch: 'Starta match',
   startAiMatch: 'Kör datormatch',
-  howToJoin: 'Gå med: A på handkontrollen, J på tangentbordet eller tryck på ett lag',
-  howToPick: 'Välj lag: vänster eller höger · Lämna: B eller K',
-  howToStart: 'Starta matchen: Y på handkontrollen, R eller knappen nedan',
+  howToJoin: 'Gå med: klicka på ett lag, tryck A på handkontroll eller Mellanslag',
+  howToPick: 'Välj lag: vänster eller höger · Lämna: B eller Esc',
+  howToStart: 'Starta matchen: knappen nedan, Enter, R eller Y på handkontroll',
   nobodyYet: 'Ingen har gått med än. Starta för en match där datorn spelar mot sig själv',
   pickFirst: 'Alla måste välja lag innan matchen kan starta',
 } as const;
@@ -54,6 +54,27 @@ export const touchTexts = {
   bicycle: 'CYKEL',
   camera: 'Kamera',
   teams: 'Lag',
+} as const;
+
+/** Short labels for the live keyboard guide shown at the bottom during keyboard play. */
+export const keyHintTexts = {
+  moveKey: 'WASD / Pilar',
+  move: 'Spring',
+  sprintKey: 'Skift',
+  sprint: 'Sprint',
+  actionKey: 'Mellanslag',
+  shoot: 'Skjut (håll = sikta)',
+  tackle: 'Tackla',
+  dive: 'Kasta sig',
+  passKey: 'E / X',
+  pass: 'Passa (håll = sikta)',
+  switchPlayer: 'Byt spelare',
+  loftKey: 'F / C',
+  loft: 'Lyftpass',
+  header: 'Nicka',
+  headPass: 'Nickpass',
+  bicycleKey: 'L',
+  bicycle: 'Cykelspark',
 } as const;
 
 /** The words on the loading screen. The very first one is in index.html, since it shows before any code runs. */
