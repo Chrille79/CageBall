@@ -1,32 +1,81 @@
+/* TV-broadcast style scorebug tucked into the top-left corner. */
 .match-hud__scoreboard {
   position: fixed;
-  top: 2vh;
-  left: 50%;
-  transform: translateX(-50%);
-  text-align: center;
-  font: 800 5vh/1.2 system-ui, sans-serif;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 5;
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 8px;
+  background: rgb(8 12 24 / 0.84);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+  font: 800 18px/1.1 system-ui, sans-serif;
   letter-spacing: 0.04em;
   white-space: nowrap;
-  text-shadow: 0 2px 3px rgb(0 0 0 / 0.7);
   pointer-events: none;
 }
 
 .match-hud__names {
   display: flex;
-  gap: 0.6em;
-  align-items: baseline;
-  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
 }
 
-.match-hud__clock {
-  color: #dbe6f7;
-  font-size: 2.6vh;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.match-hud__team {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.match-hud__team--home {
+  color: var(--home-color);
+}
+
+.match-hud__team--home::before {
+  content: '';
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--home-color);
+  box-shadow: 0 0 8px var(--home-color);
+}
+
+.match-hud__team--away {
+  color: var(--away-color);
+}
+
+.match-hud__team--away::after {
+  content: '';
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--away-color);
+  box-shadow: 0 0 8px var(--away-color);
 }
 
 .match-hud__score {
+  padding: 2px 9px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.1);
   color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-hud__clock {
+  display: flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-left: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.05);
+  color: #dbe6f7;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
 }
 
 .match-hud__banner {
@@ -86,10 +135,22 @@
 
 @media (max-width: 720px) {
   .match-hud__scoreboard {
-    top: max(44px, calc(env(safe-area-inset-top) + 38px));
-    font-size: clamp(20px, 6.2vw, 34px);
+    font-size: 14px;
+  }
+  .match-hud__names {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .match-hud__team--home::before,
+  .match-hud__team--away::after {
+    width: 3px;
+    height: 14px;
+  }
+  .match-hud__score {
+    padding: 2px 6px;
   }
   .match-hud__clock {
-    font-size: clamp(12px, 3.4vw, 18px);
+    padding: 6px 8px;
+    font-size: 13px;
   }
 }

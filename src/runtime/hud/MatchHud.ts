@@ -58,14 +58,16 @@ export class MatchHud {
 
     const scoreboard = document.createElement('div');
     scoreboard.className = 'match-hud__scoreboard';
+    scoreboard.style.setProperty('--home-color', cssColor(home.color));
+    scoreboard.style.setProperty('--away-color', cssColor(away.color));
     const homeName = document.createElement('span');
+    homeName.className = 'match-hud__team match-hud__team--home';
     homeName.textContent = home.name;
-    homeName.style.color = cssColor(home.color);
     this.score = document.createElement('span');
     this.score.className = 'match-hud__score';
     const awayName = document.createElement('span');
+    awayName.className = 'match-hud__team match-hud__team--away';
     awayName.textContent = away.name;
-    awayName.style.color = cssColor(away.color);
     const names = document.createElement('div');
     names.className = 'match-hud__names';
     names.append(homeName, this.score, awayName);
@@ -214,8 +216,8 @@ export class MatchHud {
 
   private showClock(): void {
     const flow = this.match.flow;
-    const half = flow.half === 1 ? matchTexts.firstHalf : matchTexts.secondHalf;
-    const text = `${half} · ${formatClock(flow.timeLeft)}`;
+    const half = flow.half === 1 ? '1:a' : '2:a';
+    const text = `${half}  ${formatClock(flow.timeLeft)}`;
     if (text !== this.shownClock) {
       this.shownClock = text;
       this.clock.textContent = text;

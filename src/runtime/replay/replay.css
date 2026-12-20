@@ -44,8 +44,8 @@
 /* The word in the corner while the replay plays. Tap to skip. */
 .replay-badge {
   position: fixed;
-  top: max(2vh, env(safe-area-inset-top));
-  right: max(2vw, env(safe-area-inset-right));
+  top: max(54px, calc(env(safe-area-inset-top) + 44px));
+  right: max(12px, env(safe-area-inset-right));
   z-index: 8;
   padding: 0.6vh 1.2vw;
   border-left: 0.8vh solid var(--team-color);

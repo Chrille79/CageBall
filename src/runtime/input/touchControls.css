@@ -138,7 +138,7 @@
 
 .touch-controls__top {
   position: fixed;
-  top: max(10px, env(safe-area-inset-top));
+  top: max(50px, calc(env(safe-area-inset-top) + 40px));
   right: max(12px, env(safe-area-inset-right));
   display: flex;
   gap: 8px;

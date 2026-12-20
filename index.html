@@ -42,12 +42,18 @@
       }
       #corner {
         position: fixed;
-        top: max(10px, env(safe-area-inset-top));
-        left: max(12px, env(safe-area-inset-left));
+        top: max(12px, env(safe-area-inset-top));
+        right: max(12px, env(safe-area-inset-right));
         z-index: 12;
         display: flex;
+        flex-direction: row-reverse;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
+      }
+      @media (max-width: 560px) {
+        #version {
+          display: none;
+        }
       }
       #version {
         padding: 3px 8px;
