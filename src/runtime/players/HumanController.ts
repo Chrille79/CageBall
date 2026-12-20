@@ -149,12 +149,19 @@ export class HumanController {
 
     this.camera.getWorldDirection(this.forward);
     const direction = stickToWorld(commands.moveX, commands.moveY, this.forward);
+    const hasTouchAim =
+      commands.aimX !== undefined &&
+      commands.aimY !== undefined &&
+      commands.aimX * commands.aimX + commands.aimY * commands.aimY > 0.04;
+    const aimDirection = hasTouchAim
+      ? stickToWorld(commands.aimX!, commands.aimY!, this.forward)
+      : direction;
     const player = this.current;
     player.setMove(direction);
     player.setSprint(commands.sprint);
 
     if (passHeads) {
-      this.pass(direction, 'header');
+      this.pass(aimDirection, 'header');
     }
     if (commands.shoot) {
       this.passHold.cancel();
@@ -168,9 +175,9 @@ export class HumanController {
     );
     if (passKind) {
       this.currentPassAim = undefined;
-      this.pass(direction, passKind);
+      this.pass(aimDirection, passKind);
     } else if (this.passHold.aiming) {
-      const resolved = this.resolvePass(direction, this.passHold.aiming);
+      const resolved = this.resolvePass(aimDirection, this.passHold.aiming);
       this.currentPassAim = {
         kind: this.passHold.aiming,
         from: player.position,
@@ -189,9 +196,9 @@ export class HumanController {
     );
     if (power !== undefined) {
       this.currentShotAim = undefined;
-      player.shoot(this.resolveShot(direction).direction, power);
+      player.shoot(this.resolveShot(aimDirection).direction, power);
     } else if (this.shotCharge.charging) {
-      const shot = this.resolveShot(direction);
+      const shot = this.resolveShot(aimDirection);
       this.currentShotAim = {
         aimPoint: shot.aimPoint,
         onGoal: shot.onGoal,
@@ -206,7 +213,7 @@ export class HumanController {
     if (commands.shoot && !player.hasBall) {
       this.headerPress.press();
     }
-    if (this.headerPress.waiting && player.header(this.aimAtGoal(direction), false)) {
+    if (this.headerPress.waiting && player.header(this.aimAtGoal(aimDirection), false)) {
       this.headerPress.clear();
     }
     this.headerPress.tick(deltaTime);
@@ -216,7 +223,7 @@ export class HumanController {
       // with a bicycle kick, if the timing is right. Otherwise it is an ordinary tackle.
       if (player.role === PlayerRole.Goalkeeper) {
         player.dive();
-      } else if (!player.bicycleKick(this.aimAtGoal(direction))) {
+      } else if (!player.bicycleKick(this.aimAtGoal(aimDirection))) {
         player.tackle();
       }
     }

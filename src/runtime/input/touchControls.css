@@ -1,0 +1,187 @@
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.touch-controls[hidden] {
+  display: none;
+}
+
+.touch-controls__stick-zone {
+  position: absolute;
+  left: 0;
+  top: 64px;
+  bottom: 0;
+  width: 50%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-stick {
+  position: fixed;
+  width: 120px;
+  height: 120px;
+  margin-left: -60px;
+  margin-top: -60px;
+  border-radius: 50%;
+  border: 2px solid rgb(219 230 247 / 0.28);
+  background: rgb(8 12 24 / 0.35);
+  box-shadow: inset 0 0 18px rgb(25 217 204 / 0.12);
+  pointer-events: none;
+  opacity: 0.45;
+  transition: opacity 0.15s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.touch-stick--active {
+  opacity: 0.95;
+  border-color: rgb(25 217 204 / 0.65);
+}
+
+.touch-stick--sprint {
+  border-color: rgb(255 154 61 / 0.95);
+  box-shadow:
+    0 0 18px rgb(255 138 31 / 0.45),
+    inset 0 0 16px rgb(255 154 61 / 0.25);
+}
+
+.touch-stick__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  margin-top: -24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff, #8fd8cf);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.55);
+}
+
+.touch-stick--sprint .touch-stick__knob {
+  background: radial-gradient(circle at 35% 35%, #fff5d6, #ff8a1f);
+}
+
+.touch-controls__buttons {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 176px;
+  height: 162px;
+  pointer-events: none;
+}
+
+.touch-btn {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.38);
+  background: rgb(8 12 24 / 0.62);
+  color: #fff;
+  font: 800 13px/1.1 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease, opacity 0.12s ease;
+}
+
+.touch-btn--primary {
+  right: 0;
+  bottom: 0;
+  width: 82px;
+  height: 82px;
+  font-size: 14px;
+  border-color: rgb(255 138 31 / 0.85);
+  background: radial-gradient(circle at 35% 30%, rgb(255 138 31 / 0.42), rgb(8 12 24 / 0.72));
+}
+
+.touch-btn--secondary {
+  left: 0;
+  bottom: 12px;
+  width: 74px;
+  height: 74px;
+  border-color: rgb(25 217 204 / 0.85);
+  background: radial-gradient(circle at 35% 30%, rgb(25 217 204 / 0.38), rgb(8 12 24 / 0.72));
+}
+
+.touch-btn--tertiary {
+  right: 12px;
+  top: 0;
+  width: 62px;
+  height: 62px;
+  font-size: 12px;
+  border-color: rgb(255 210 122 / 0.85);
+  background: radial-gradient(circle at 35% 30%, rgb(255 210 122 / 0.36), rgb(8 12 24 / 0.72));
+}
+
+.touch-btn--active {
+  transform: scale(0.93);
+  border-color: #fff;
+  box-shadow: 0 0 18px rgb(255 255 255 / 0.45);
+}
+
+.touch-btn--hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.touch-controls__top {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.touch-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #2c3d61;
+  background: rgb(8 12 24 / 0.8);
+  color: #dbe6f7;
+  font: 600 13px/1.3 system-ui, sans-serif;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.touch-pill:active {
+  background: #22335a;
+}
+
+@media (max-height: 460px) {
+  .touch-stick {
+    width: 104px;
+    height: 104px;
+    margin-left: -52px;
+    margin-top: -52px;
+  }
+  .touch-controls__buttons {
+    width: 160px;
+    height: 146px;
+  }
+  .touch-btn--primary {
+    width: 74px;
+    height: 74px;
+  }
+  .touch-btn--secondary {
+    width: 66px;
+    height: 66px;
+  }
+  .touch-btn--tertiary {
+    width: 56px;
+    height: 56px;
+  }
+}

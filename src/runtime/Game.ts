@@ -29,7 +29,9 @@ import { Match } from './match/Match';
 import { createRenderer, type RendererBackend } from './createRenderer';
 import { ButtonInput, GamepadButton } from './input/ButtonInput';
 import { GamepadRumble } from './input/GamepadRumble';
+import { hasTouchScreen, TOUCH } from './input/InputDevice';
 import { PlayerInput } from './input/PlayerInput';
+import { TouchControls } from './input/TouchControls';
 import { PhysicsWorld } from './physics/PhysicsWorld';
 import { CharacterAssets } from './players/CharacterAssets';
 import { HumanController } from './players/HumanController';
@@ -108,11 +110,11 @@ export async function startGame(
   const ballTrail = new BallTrail(settings, match, ball);
   const rumble = new GamepadRumble(settings, match, ball);
   const music = new BackgroundMusic(settings, match);
-  const hud = new MatchHud(overlay, settings, match, camera.camera);
   scene.add(match.group, ballTrail.mesh);
 
   // The people who play. They are put together when a match starts, from the picks in the lobby.
   interface Person {
+    readonly device: string;
     readonly input: PlayerInput;
     readonly controller: HumanController;
     readonly marker: ControlMarker;
@@ -121,7 +123,6 @@ export async function startGame(
   }
   let people: Person[] = [];
   const humans: HumanController[] = [];
-  const teamSelect = new TeamSelect(overlay, window, match, MAX_PEOPLE);
 
   const sendEveryoneHome = (): void => {
     for (const person of people) {
@@ -134,6 +135,7 @@ export async function startGame(
     people = [];
     humans.length = 0;
     rumble.setParticipants([]);
+    touchControls.setVisible(false);
     hud.setControllers(humans);
   };
   const openTeamSelect = (): void => {
@@ -149,7 +151,7 @@ export async function startGame(
     teamSelect.hide();
     const picks = teamSelect.picks();
     people = picks.map(({ device, team }) => {
-      const input = new PlayerInput(window, settings, device);
+      const input = new PlayerInput(window, settings, device, touchControls);
       const controller = new HumanController(settings, input, camera.camera, match, team);
       const marker = new ControlMarker(
         settings,
@@ -160,7 +162,7 @@ export async function startGame(
       const passIndicator = new PassIndicator(settings, controller, match.teamOf(team).color);
       const shotIndicator = new ShotIndicator(settings, controller);
       scene.add(marker.mesh, marker.sprintBar, passIndicator.group, shotIndicator.group);
-      return { input, controller, marker, passIndicator, shotIndicator };
+      return { device, input, controller, marker, passIndicator, shotIndicator };
     });
     humans.push(...people.map((person) => person.controller));
     rumble.setParticipants(
@@ -169,6 +171,13 @@ export async function startGame(
     hud.setControllers(humans);
     match.flow.restart();
   };
+
+  const hud = new MatchHud(overlay, settings, match, camera.camera, openTeamSelect);
+  const teamSelect = new TeamSelect(overlay, window, match, MAX_PEOPLE, startMatch);
+  const touchControls = new TouchControls(overlay, {
+    onSwitchCamera: () => camera.showNextView(),
+    onOpenTeams: () => !teamSelect.open && openTeamSelect(),
+  });
   openTeamSelect();
 
   // Effects listen to events. Nothing in the ball knows that the field lights up.
@@ -191,7 +200,7 @@ export async function startGame(
     match,
     recorder,
     camera.camera,
-    new ReplayWipe(overlay),
+    new ReplayWipe(overlay, () => replay.skip()),
     sounds,
     fieldEffects,
     ballTrail,
@@ -254,10 +263,11 @@ export async function startGame(
   input.bind({ keys: ['KeyP'], buttons: [GamepadButton.Menu], onPress: () => panel.toggle() });
   input.bind({ keys: ['KeyT'], onPress: () => !teamSelect.open && openTeamSelect() });
 
+  const maxPixelRatio = hasTouchScreen() ? 1.5 : 2;
   const resize = (): void => {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
     renderer.setSize(width, height, false);
     camera.setAspect(width / height);
   };
@@ -312,6 +322,13 @@ export async function startGame(
     ballTrail.update(trailTime, camera.camera.position, !replay.showsReplay);
     rumble.update(frameTime);
     sky.follow(camera.camera);
+    const touchPerson = people.find((person) => person.device === TOUCH);
+    const showTouch =
+      touchPerson !== undefined && !teamSelect.open && match.inPlay && !replay.showsReplay;
+    touchControls.setVisible(showTouch);
+    if (showTouch) {
+      touchControls.syncPlayer(touchPerson.controller.player);
+    }
     hud.peopleHidden = replay.showsReplay;
     hud.update(elapsed);
     picture.render();

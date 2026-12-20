@@ -14,7 +14,7 @@ export class ReplayWipe {
   private progress = 1;
   private onCovered: (() => void) | undefined;
 
-  constructor(overlay: HTMLElement) {
+  constructor(overlay: HTMLElement, onSkip?: () => void) {
     this.wipe = document.createElement('div');
     this.wipe.className = 'replay-wipe';
     this.wipe.hidden = true;
@@ -33,6 +33,9 @@ export class ReplayWipe {
     hint.className = 'replay-badge__hint';
     hint.textContent = matchTexts.skipReplay;
     this.badge.append(matchTexts.replay, hint);
+    if (onSkip) {
+      this.badge.addEventListener('click', () => onSkip());
+    }
 
     overlay.append(this.badge, this.wipe);
   }

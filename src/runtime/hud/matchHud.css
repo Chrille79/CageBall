@@ -34,9 +34,15 @@
   top: 25vh;
   left: 0;
   right: 0;
+  z-index: 8;
   text-align: center;
   text-shadow: 0 3px 6px rgb(0 0 0 / 0.7);
   pointer-events: none;
+}
+
+.match-hud__banner--clickable {
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .match-hud__banner-title {
@@ -76,4 +82,14 @@
 .match-hud__banner[hidden],
 .match-hud__arrow[hidden] {
   display: none;
+}
+
+@media (max-width: 720px) {
+  .match-hud__scoreboard {
+    top: max(44px, calc(env(safe-area-inset-top) + 38px));
+    font-size: clamp(20px, 6.2vw, 34px);
+  }
+  .match-hud__clock {
+    font-size: clamp(12px, 3.4vw, 18px);
+  }
 }

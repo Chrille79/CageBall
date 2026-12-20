@@ -1,7 +1,12 @@
-/** What one person plays with: the keyboard or one of the gamepads. Written as 'keyboard' or 'pad:0'. */
+/** What one person plays with: keyboard, touch screen or a gamepad ('keyboard', 'touch', 'pad:0'). */
 export type InputDevice = string;
 
 export const KEYBOARD: InputDevice = 'keyboard';
+export const TOUCH: InputDevice = 'touch';
+
+export function hasTouchScreen(): boolean {
+  return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+}
 
 export function padDevice(index: number): InputDevice {
   return `pad:${index}`;

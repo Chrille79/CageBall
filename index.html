@@ -2,7 +2,10 @@
 <html lang="sv">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <link rel="icon" href="data:," />
     <title>CageBall</title>
     <style>
@@ -12,11 +15,16 @@
         height: 100%;
         overflow: hidden;
         background: #05070f;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
       }
       #game {
         display: block;
         width: 100%;
         height: 100%;
+        touch-action: none;
       }
       #status {
         position: fixed;
@@ -27,10 +35,16 @@
         color: #9fb4d8;
         text-shadow: 0 1px 2px #000;
       }
+      @media (pointer: coarse), (max-width: 720px) {
+        #status {
+          display: none;
+        }
+      }
       #corner {
         position: fixed;
-        top: 10px;
-        left: 12px;
+        top: max(10px, env(safe-area-inset-top));
+        left: max(12px, env(safe-area-inset-left));
+        z-index: 12;
         display: flex;
         align-items: center;
         gap: 10px;

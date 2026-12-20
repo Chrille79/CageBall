@@ -41,18 +41,20 @@
   text-shadow: 0 0.6vh 1.5vh rgb(0 0 0 / 0.5);
 }
 
-/* The word in the corner while the replay plays. */
+/* The word in the corner while the replay plays. Tap to skip. */
 .replay-badge {
   position: fixed;
-  top: 2vh;
-  right: 2vw;
+  top: max(2vh, env(safe-area-inset-top));
+  right: max(2vw, env(safe-area-inset-right));
+  z-index: 8;
   padding: 0.6vh 1.2vw;
   border-left: 0.8vh solid var(--team-color);
   background: rgb(5 7 15 / 0.8);
   color: #fff;
   font: 900 4vh/1.1 system-ui, sans-serif;
   letter-spacing: 0.1em;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .replay-badge__hint {

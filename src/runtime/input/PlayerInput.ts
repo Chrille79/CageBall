@@ -2,7 +2,8 @@ import { controlSettings } from '../../content/settings/player';
 import { applyDeadzone } from '../../core/players/PlayerMotion';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { GamepadButton } from './ButtonInput';
-import { gamepadAt, padIndexOf, type InputDevice } from './InputDevice';
+import { gamepadAt, padIndexOf, TOUCH, type InputDevice } from './InputDevice';
+import type { TouchControls } from './TouchControls';
 
 /** What one person asks their player to do this frame. */
 export interface PlayerCommands {
@@ -10,6 +11,10 @@ export interface PlayerCommands {
   readonly moveX: number;
   /** Stick up and down, -1 (down) to 1 (up). */
   readonly moveY: number;
+  /** Optional independent aim X (used when dragging a touch pass/shot button). */
+  readonly aimX?: number;
+  /** Optional independent aim Y (used when dragging a touch pass/shot button). */
+  readonly aimY?: number;
   /** True for as long as sprint is held. */
   readonly sprint: boolean;
   /** True only on the frame the pass button went down. */
@@ -54,11 +59,21 @@ export class PlayerInput {
   private readonly pressedKeys = new Set<string>();
   private readonly heldButtons = new Set<number>();
   private readonly padIndex: number | undefined;
+  private readonly touch: TouchControls | undefined;
   private readonly stopListening = new AbortController();
 
-  constructor(target: Window, settings: SettingsStore, device: InputDevice) {
+  constructor(
+    target: Window,
+    settings: SettingsStore,
+    device: InputDevice,
+    touch?: TouchControls,
+  ) {
     this.controls = settings.values(controlSettings);
     this.padIndex = padIndexOf(device);
+    if (device === TOUCH) {
+      this.touch = touch;
+      return;
+    }
     if (this.padIndex !== undefined) {
       return;
     }
@@ -91,6 +106,10 @@ export class PlayerInput {
 
   /** Call once per drawn frame. */
   read(): PlayerCommands {
+    if (this.touch) {
+      return this.touch.read();
+    }
+
     const held = (keys: readonly string[]): boolean => keys.some((key) => this.heldKeys.has(key));
     const pressed = (keys: readonly string[]): boolean =>
       keys.some((key) => this.pressedKeys.has(key));

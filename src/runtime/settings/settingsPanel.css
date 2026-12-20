@@ -3,6 +3,7 @@
   top: 0;
   right: 0;
   bottom: 0;
+  z-index: 20;
   width: min(380px, 100vw);
   box-sizing: border-box;
   display: flex;
@@ -13,6 +14,7 @@
   background: rgb(8 12 24 / 0.92);
   border-left: 1px solid #24314d;
   font: 13px/1.4 system-ui, sans-serif;
+  touch-action: pan-y;
 }
 
 .settings-panel[hidden] {

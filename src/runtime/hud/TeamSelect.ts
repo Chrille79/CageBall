@@ -3,7 +3,7 @@ import { lobbyTexts } from '../../content/texts';
 import { TeamLobby } from '../../core/match/TeamLobby';
 import { Team } from '../../core/Team';
 import { GamepadButton } from '../input/ButtonInput';
-import { KEYBOARD, padDevice, padIndexOf, type InputDevice } from '../input/InputDevice';
+import { KEYBOARD, padDevice, padIndexOf, TOUCH, type InputDevice } from '../input/InputDevice';
 import type { Match } from '../match/Match';
 import './teamSelect.css';
 
@@ -40,11 +40,18 @@ export class TeamSelect {
   private readonly root: HTMLElement;
   private readonly columns: Record<'home' | 'middle' | 'away', HTMLElement>;
   private readonly status: HTMLElement;
+  private readonly startButton: HTMLButtonElement;
   /** What every gamepad held last frame, so that a held button or stick counts only once. */
   private readonly padHeld = new Map<number, Set<string>>();
   private isOpen = false;
 
-  constructor(overlay: HTMLElement, target: Window, match: Match, maxPeople: number) {
+  constructor(
+    overlay: HTMLElement,
+    target: Window,
+    match: Match,
+    maxPeople: number,
+    onStart?: () => void,
+  ) {
     const outfield = Math.max(1, match.playersOf(Team.Home).length - 1);
     this.lobby = new TeamLobby(maxPeople, outfield);
 
@@ -57,33 +64,42 @@ export class TeamSelect {
 
     const row = document.createElement('div');
     row.className = 'team-select__row';
-    const column = (name: string, color: string): HTMLElement => {
+    const column = (name: string, color: string, team?: Team): HTMLElement => {
       const box = document.createElement('div');
-      box.className = 'team-select__column';
+      box.className = team === undefined ? 'team-select__column team-select__column--middle' : 'team-select__column team-select__column--pickable';
       const heading = document.createElement('h2');
       heading.textContent = name;
       heading.style.color = color;
       const list = document.createElement('div');
       list.className = 'team-select__people';
       box.append(heading, list);
+      if (team !== undefined) {
+        box.addEventListener('click', () => this.toggleTouchTeam(team));
+      }
       row.append(box);
       return list;
     };
     const home = match.teamOf(Team.Home);
     const away = match.teamOf(Team.Away);
     this.columns = {
-      home: column(home.name, cssColor(home.color)),
+      home: column(home.name, cssColor(home.color), Team.Home),
       middle: column(lobbyTexts.undecided, '#dbe6f7'),
-      away: column(away.name, cssColor(away.color)),
+      away: column(away.name, cssColor(away.color), Team.Away),
     };
 
     this.status = document.createElement('p');
     this.status.className = 'team-select__status';
+
+    this.startButton = document.createElement('button');
+    this.startButton.type = 'button';
+    this.startButton.className = 'team-select__start';
+    this.startButton.addEventListener('click', () => onStart?.());
+
     const help = document.createElement('p');
     help.className = 'team-select__help';
     help.textContent = `${lobbyTexts.howToJoin}\n${lobbyTexts.howToPick}\n${lobbyTexts.howToStart}`;
 
-    this.root.append(title, row, this.status, help);
+    this.root.append(title, row, this.startButton, this.status, help);
     overlay.append(this.root);
 
     this.lobby.changed.subscribe(() => this.draw());
@@ -176,6 +192,20 @@ export class TeamSelect {
     }
   }
 
+  private toggleTouchTeam(team: Team): void {
+    const existing = this.lobby.seats.find((seat) => seat.device === TOUCH);
+    if (existing?.team === team) {
+      this.lobby.leave(TOUCH);
+      return;
+    }
+    if (!existing) {
+      this.lobby.join(TOUCH);
+    }
+    const step: -1 | 1 = team === Team.Home ? -1 : 1;
+    this.lobby.move(TOUCH, step);
+    this.lobby.move(TOUCH, step);
+  }
+
   private draw(): void {
     const lists = this.columns;
     lists.home.replaceChildren();
@@ -185,9 +215,11 @@ export class TeamSelect {
     this.lobby.seats.forEach((seat, index) => {
       const padIndex = padIndexOf(seat.device);
       const device =
-        padIndex === undefined
-          ? lobbyTexts.keyboard
-          : lobbyTexts.gamepad.replace('{number}', String(padIndex + 1));
+        seat.device === TOUCH
+          ? lobbyTexts.touch
+          : padIndex === undefined
+            ? lobbyTexts.keyboard
+            : lobbyTexts.gamepad.replace('{number}', String(padIndex + 1));
       const tag = document.createElement('div');
       tag.className = 'team-select__person';
       const number = document.createElement('b');
@@ -209,9 +241,13 @@ export class TeamSelect {
       }
     }
 
+    this.startButton.disabled = !this.lobby.canStart;
+    this.startButton.textContent =
+      this.lobby.seats.length === 0 ? lobbyTexts.startAiMatch : lobbyTexts.startMatch;
+
     this.status.textContent =
       this.lobby.seats.length === 0
-        ? lobbyTexts.nobodyYet
+        ? lobbyTexts.tapToPick
         : this.lobby.canStart
           ? lobbyTexts.howToStart
           : lobbyTexts.pickFirst;

@@ -7,6 +7,7 @@ import type { SettingsStore } from '../../core/settings/Settings';
 import { MatchPhase } from '../../core/match/MatchFlow';
 import { Team } from '../../core/Team';
 import type { Match } from '../match/Match';
+import { hasTouchScreen } from '../input/InputDevice';
 import { bodySized } from '../players/bodySize';
 import type { HumanController } from '../players/HumanController';
 import { cssColor } from './cssColor';
@@ -45,6 +46,7 @@ export class MatchHud {
     settings: SettingsStore,
     match: Match,
     camera: PerspectiveCamera,
+    onPlayAgain?: () => void,
   ) {
     this.pointer = bodySized(settings, pointerSettings);
     this.match = match;
@@ -79,6 +81,13 @@ export class MatchHud {
     this.bannerLine.className = 'match-hud__banner-line';
     this.banner.append(this.bannerTitle, this.bannerLine);
     this.banner.hidden = true;
+    if (onPlayAgain) {
+      this.banner.addEventListener('click', () => {
+        if (match.flow.phase === MatchPhase.Finished) {
+          onPlayAgain();
+        }
+      });
+    }
 
     overlay.append(scoreboard, this.banner);
 
@@ -100,11 +109,13 @@ export class MatchHud {
           ? matchTexts.draw
           : matchTexts.winner.replace('{team}', match.teamOf(winner).name);
       const color = winner === undefined ? '#fff' : cssColor(match.teamOf(winner).color);
-      this.showBanner(matchTexts.fullTime, `${result}
-${matchTexts.playAgain}`, color);
+      const hint = hasTouchScreen() ? matchTexts.tapPlayAgain : matchTexts.playAgain;
+      this.banner.classList.add('match-hud__banner--clickable');
+      this.showBanner(matchTexts.fullTime, `${result}\n${hint}`, color);
     });
     match.flow.kickoff.subscribe(() => {
       this.showScore();
+      this.banner.classList.remove('match-hud__banner--clickable');
       this.banner.hidden = true;
     });
   }
