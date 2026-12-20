@@ -47,5 +47,5 @@ export const soundFiles = {
 
 export type SoundName = keyof typeof soundFiles;
 
-/** Background music played during the match and lobby, relative to the page. */
-export const musicFile = './sounds/music.m4a';
+/** Background music tracks played in rotation during the match and lobby, loaded lazily. */
+export const musicFiles: readonly string[] = ['./sounds/music.m4a', './sounds/music-2.m4a'];

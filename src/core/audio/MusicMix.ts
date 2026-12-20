@@ -21,6 +21,14 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
+/** Advances to the next track in a playlist, wrapping around cleanly. */
+export function nextTrackIndex(current: number, count: number): number {
+  if (count <= 1) {
+    return 0;
+  }
+  return (current + 1) % count;
+}
+
 /** Maps the current match phase to how loud the music should sit in the mix. */
 export function musicMoodFor(phase: MatchPhase): MusicMood {
   switch (phase) {

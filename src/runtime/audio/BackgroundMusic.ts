@@ -1,14 +1,16 @@
-import { musicFile } from '../../content/sounds';
+import { musicFiles } from '../../content/sounds';
 import { musicSettings, soundSettings } from '../../content/settings/sound';
-import { MusicMix, musicMoodFor } from '../../core/audio/MusicMix';
+import { MusicMix, musicMoodFor, nextTrackIndex } from '../../core/audio/MusicMix';
 import type { SettingsStore } from '../../core/settings/Settings';
 import type { Match } from '../match/Match';
 
 /**
- * Plays the looping background track and fades its volume smoothly between the lobby,
+ * Plays background tracks in rotation and fades volume smoothly between the lobby,
  * live play, and ducked moments (goals, replays, half time and final whistle).
- * Waits for the first click, key press or gamepad button press before starting,
- * matching browser autoplay rules without console warnings.
+ *
+ * Lazy-loaded: nothing is fetched at startup or while muted. The first track begins
+ * streaming only after the player's first gesture, and the next track is loaded on demand
+ * when the current track finishes.
  */
 export class BackgroundMusic {
   private readonly audio: HTMLAudioElement;
@@ -17,6 +19,8 @@ export class BackgroundMusic {
   private readonly match: Match;
   private readonly mix = new MusicMix(0);
 
+  private trackIndex: number;
+  private loadedSrc = '';
   private unlocked = false;
   private starting = false;
   private lastGain = 0;
@@ -25,17 +29,33 @@ export class BackgroundMusic {
     this.sound = settings.values(soundSettings);
     this.music = settings.values(musicSettings);
     this.match = match;
+    this.trackIndex =
+      musicFiles.length > 0 ? Math.floor(Math.random() * musicFiles.length) : 0;
 
-    this.audio = new Audio(musicFile);
-    this.audio.loop = true;
-    this.audio.preload = 'auto';
+    this.audio = new Audio();
+    this.audio.preload = 'none';
+    this.audio.loop = musicFiles.length <= 1;
     this.audio.volume = 0;
+
+    this.audio.addEventListener('ended', () => {
+      if (musicFiles.length <= 1) {
+        return;
+      }
+      this.trackIndex = nextTrackIndex(this.trackIndex, musicFiles.length);
+      if (this.lastGain > 0.001 && this.unlocked) {
+        this.tryStart();
+      }
+    });
 
     this.wakeOnFirstTouch();
   }
 
   /** Call once per drawn frame with real seconds. */
   update(realDeltaTime: number): void {
+    if (musicFiles.length === 0) {
+      return;
+    }
+
     const mood = musicMoodFor(this.match.flow.phase);
     const gain = this.mix.step(realDeltaTime, mood, {
       masterVolume: this.sound.masterVolume,
@@ -73,6 +93,10 @@ export class BackgroundMusic {
         window.removeEventListener('pointerdown', wake);
         return;
       }
+      // Do not fetch any music file while muted; unlock once volume is above zero.
+      if (this.sound.masterVolume <= 0 || this.music.volume <= 0) {
+        return;
+      }
       if (!this.starting) {
         this.tryStart(() => {
           window.removeEventListener('keydown', wake);
@@ -85,6 +109,14 @@ export class BackgroundMusic {
   }
 
   private tryStart(onUnlocked?: () => void): void {
+    const src = musicFiles[this.trackIndex];
+    if (!src) {
+      return;
+    }
+    if (this.loadedSrc !== src) {
+      this.audio.src = src;
+      this.loadedSrc = src;
+    }
     this.starting = true;
     this.audio.volume = this.lastGain;
     void this.audio

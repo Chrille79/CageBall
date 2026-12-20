@@ -28,6 +28,7 @@ Every file here was cut from a longer download with `tools/cut-sound.py`.
 | goal-1.wav | jonathanslattermusic-football-commentator-with-fx-what-an-amazing-shot-534994.mp3 | `--start 0 --length 5.2 --fade 0.4` |
 | goal-2.wav | jonathanslattermusic-football-commentator-with-fx-that-is-nothing-but-incredible-546898.mp3 | `--start 0 --length 4.2 --fade 0.4` |
 | goal-3.wav | jonathanslattermusic-football-commentator-with-fx-oh-what-a-sweet-strike-546900.mp3 | `--start 0 --length 4.0 --fade 0.4` |
-| music.m4a | Google Flow (AI-genererad bakgrundsmusik) | Originalfil (loopas i spelet) |
+| music.m4a | Google Flow (AI-genererad bakgrundsmusik) | Originalfil (lazy-laddad spellista) |
+| music-2.m4a | Google Flow (AI-genererad bakgrundsmusik, spår 2) | Originalfil (lazy-laddad spellista) |
 
 The bounce recording has sound on the right channel only; the tool mixes it so it is heard in both ears.

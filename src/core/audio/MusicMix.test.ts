@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { MatchPhase } from '../match/MatchFlow';
-import { MusicMix, musicMoodFor, musicTargetLevel, type MusicMixOptions } from './MusicMix';
+import {
+  MusicMix,
+  musicMoodFor,
+  musicTargetLevel,
+  nextTrackIndex,
+  type MusicMixOptions,
+} from './MusicMix';
 
 const defaults: MusicMixOptions = {
   masterVolume: 0.8,
@@ -52,5 +58,14 @@ describe('MusicMix', () => {
     const mix = new MusicMix(1);
     expect(mix.step(0.1, 'match', { ...defaults, musicVolume: 0 })).toBe(0);
     expect(mix.step(0.1, 'match', { ...defaults, masterVolume: 0 })).toBe(0);
+  });
+});
+
+describe('nextTrackIndex', () => {
+  it('rotates through all tracks and wraps around', () => {
+    expect(nextTrackIndex(0, 2)).toBe(1);
+    expect(nextTrackIndex(1, 2)).toBe(0);
+    expect(nextTrackIndex(2, 3)).toBe(0);
+    expect(nextTrackIndex(0, 1)).toBe(0);
   });
 });
