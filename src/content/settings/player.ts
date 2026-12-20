@@ -129,19 +129,20 @@ export const playerSettings = defineSettings('player', 'Spelare', {
   passAimAngle: {
     label: 'Passningshjälp',
     description:
-      'Om en lagkamrat finns inom så här många grader från hållet du pekar åt, går passningen rakt till den. 0 = ingen hjälp, passningen går alltid rakt fram.',
+      'Om en lagkamrat finns inom så här många grader från hållet du pekar åt, låser och korrigerar passningen mot den. Håll in A (eller J) för markpassning, RB (eller I) för lyftpassning, rikta med spaken och släpp. 0 = ingen hjälp.',
     min: 0,
-    max: 90,
-    default: 40,
+    max: 180,
+    default: 65,
     step: 1,
   },
-  loftedPassHoldTime: {
-    label: 'Lyftpassning: håll in',
+  passLead: {
+    label: 'Passning i steget',
     description:
-      'Håll passknappen så här länge, i sekunder, så lyfts passningen över alla och landar på lagkamratens huvud. Ett snabbt tryck är en vanlig passning längs marken.',
-    min: 0.1,
+      'Hur mycket markpassningen läggs framför en lagkamrat som springer, så att den kommer i steget istället för bakom ryggen. 0 = rakt på där kompisen står, 1 = full framförhållning.',
+    min: 0,
     max: 1,
-    default: 0.25,
+    default: 0.7,
+    step: 0.05,
   },
   loftedPassPeak: {
     label: 'Lyftpassning: höjd',
@@ -201,6 +202,24 @@ export const playerSettings = defineSettings('player', 'Spelare', {
     max: 45,
     default: 12,
     step: 1,
+  },
+  shotAimAngle: {
+    label: 'Skotthjälp, vinkel',
+    description:
+      'Hur många grader utanför stolparna skottet ändå dras in mot hörnet av målet. Siktar du ännu snedare (t.ex. för ett väggskott) går skottet fritt dit spaken pekar. 0 = helt manuellt.',
+    min: 0,
+    max: 60,
+    default: 25,
+    step: 1,
+  },
+  shotAimStrength: {
+    label: 'Skotthjälp, styrka',
+    description:
+      'Hur mycket skottet korrigeras in mot mål när du siktar nära stolparna. 0 = ingen hjälp, 1 = full korrigering in i hörnet.',
+    min: 0,
+    max: 1,
+    default: 0.9,
+    step: 0.05,
   },
   tackleDistance: {
     label: 'Tacklingsavstånd',

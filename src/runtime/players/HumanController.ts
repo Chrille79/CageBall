@@ -4,9 +4,10 @@ import { PlayerRole } from '../../core/ai/AiTypes';
 import { attackDirectionOf } from '../../core/match/MatchFlow';
 import type { Vec3 } from '../../core/math/Vec3';
 import { BufferedPress } from '../../core/players/HighBall';
+import { leadGroundPass, PassHold, type PassKind } from '../../core/players/PassAim';
 import { forwardOf, stickToWorld } from '../../core/players/PlayerMotion';
+import { resolveShotAim, type ShotAimResult } from '../../core/players/ShotAim';
 import { ShotCharge } from '../../core/players/ShotCharge';
-import { TapOrHold } from '../../core/players/TapOrHold';
 import { pickClosest, pickInDirection } from '../../core/players/TargetPicking';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { Signal } from '../../core/Signal';
@@ -17,6 +18,26 @@ import type { Player } from './Player';
 
 /** How long a pass counts as on its way, in seconds. Until then the receiver is not switched away from. */
 const PASS_WAIT_TIME = 3;
+
+/** Live preview of a pass while the person holds the pass button to aim. */
+export interface PassAimPreview {
+  readonly kind: PassKind;
+  readonly from: Vec3;
+  /** Where the pass is aimed on the grass (ahead of a running teammate, or open space). */
+  readonly aimPoint: Vec3;
+  /** The teammate locked on as the receiver, if any lies inside the aim cone. */
+  readonly target: Player | undefined;
+}
+
+/** Live preview of a shot while the person holds the shot button to charge and aim. */
+export interface ShotAimPreview {
+  /** Where the shot line ends on the grass (right on the goal line when aimed on goal). */
+  readonly aimPoint: Vec3;
+  /** True when the shot is aimed inside the opponent's goal frame. */
+  readonly onGoal: boolean;
+  /** How charged the shot is right now, from 0 to 1. */
+  readonly charge: number;
+}
 
 /**
  * Steers one player with one person's gamepad or keyboard. Movement follows the camera's view:
@@ -40,8 +61,10 @@ export class HumanController {
   private readonly highBall;
   private readonly forward = new Vector3();
 
-  /** The pass button with the ball: a tap passes along the ground, a hold lifts the ball. */
-  private readonly passButton: TapOrHold;
+  /** Holding A/J aims a ground pass; holding RB/I aims a lofted pass. Letting go kicks it. */
+  private readonly passHold = new PassHold();
+  private currentPassAim: PassAimPreview | undefined;
+  private currentShotAim: ShotAimPreview | undefined;
 
   /** A press of the shot button without the ball, waiting a moment for a high ball to head. */
   private readonly headerPress: BufferedPress;
@@ -65,7 +88,6 @@ export class HumanController {
     this.controls = settings.values(controlSettings);
     this.feel = settings.values(playerSettings);
     this.shotCharge = new ShotCharge(this.feel.shotChargeTime);
-    this.passButton = new TapOrHold(this.feel.loftedPassHoldTime);
     this.highBall = settings.values(highBallSettings);
     this.headerPress = new BufferedPress(this.highBall.headerBufferTime);
 
@@ -83,6 +105,16 @@ export class HumanController {
     return this.current;
   }
 
+  /** Where the pass is currently aimed while the pass button is held, or undefined when not aiming. */
+  get passAim(): PassAimPreview | undefined {
+    return this.currentPassAim;
+  }
+
+  /** Where the shot is currently aimed while the shot button is held, or undefined when not charging. */
+  get shotAim(): ShotAimPreview | undefined {
+    return this.currentShotAim;
+  }
+
   /** Call once per drawn frame, before the physics. `deltaTime` is the frame's length in seconds. */
   update(deltaTime: number): void {
     const commands = this.input.read();
@@ -90,7 +122,9 @@ export class HumanController {
       this.current.setMove({ x: 0, y: 0, z: 0 });
       this.current.setSprint(false);
       this.shotCharge.cancel();
-      this.passButton.cancel();
+      this.passHold.cancel();
+      this.currentPassAim = undefined;
+      this.currentShotAim = undefined;
       this.headerPress.clear();
       return;
     }
@@ -105,7 +139,8 @@ export class HumanController {
     }
     // Without the ball the pass button heads a high ball to a teammate. With nothing to head,
     // it has nothing to pass, so it switches player instead.
-    const passHeads = commands.pass && !this.current.hasBall && this.current.canHeadBall;
+    const passHeads =
+      (commands.pass || commands.loftedPass) && !this.current.hasBall && this.current.canHeadBall;
     const passSwitches = commands.pass && !this.current.hasBall && !passHeads;
     if (commands.switchPlayer || passSwitches) {
       this.passReceiver = undefined;
@@ -121,15 +156,29 @@ export class HumanController {
     if (passHeads) {
       this.pass(direction, 'header');
     }
-    this.passButton.holdTime = this.feel.loftedPassHoldTime;
-    const passKind = this.passButton.update(
-      deltaTime,
+    if (commands.shoot) {
+      this.passHold.cancel();
+    }
+    const passKind = this.passHold.update(
       commands.pass,
       commands.passHeld,
+      commands.loftedPass,
+      commands.loftedPassHeld,
       player.hasBall && player.canAct,
     );
     if (passKind) {
-      this.pass(direction, passKind === 'hold' ? 'lofted' : 'ground');
+      this.currentPassAim = undefined;
+      this.pass(direction, passKind);
+    } else if (this.passHold.aiming) {
+      const resolved = this.resolvePass(direction, this.passHold.aiming);
+      this.currentPassAim = {
+        kind: this.passHold.aiming,
+        from: player.position,
+        aimPoint: resolved.aimPoint,
+        target: resolved.target,
+      };
+    } else {
+      this.currentPassAim = undefined;
     }
     this.shotCharge.chargeTime = this.feel.shotChargeTime;
     const power = this.shotCharge.update(
@@ -139,7 +188,17 @@ export class HumanController {
       player.hasBall && player.canAct,
     );
     if (power !== undefined) {
-      player.shoot(undefined, power);
+      this.currentShotAim = undefined;
+      player.shoot(this.resolveShot(direction).direction, power);
+    } else if (this.shotCharge.charging) {
+      const shot = this.resolveShot(direction);
+      this.currentShotAim = {
+        aimPoint: shot.aimPoint,
+        onGoal: shot.onGoal,
+        charge: this.shotCharge.level,
+      };
+    } else {
+      this.currentShotAim = undefined;
     }
 
     // The shot button without the ball heads the next high ball that comes within reach.
@@ -161,6 +220,18 @@ export class HumanController {
         player.tackle();
       }
     }
+  }
+
+  /** Computes the final shot direction and goal-line aim point with corner assist. */
+  private resolveShot(stickDirection: Vec3): ShotAimResult {
+    const player = this.current;
+    const pointing = stickDirection.x * stickDirection.x + stickDirection.z * stickDirection.z > 0.04;
+    const wanted = pointing ? stickDirection : forwardOf(player.yaw);
+    const goalX = (attackDirectionOf(this.team) * this.match.pitchLength) / 2;
+    return resolveShotAim(player.position, wanted, goalX, this.match.goalWidth / 2, {
+      assistAngle: this.feel.shotAimAngle,
+      assistStrength: this.feel.shotAimStrength,
+    });
   }
 
   /** Where the stick points, or at the middle of the goal the team attacks when it is let go. */
@@ -196,7 +267,9 @@ export class HumanController {
 
     this.current = next;
     this.shotCharge.cancel();
-    this.passButton.cancel();
+    this.passHold.cancel();
+    this.currentPassAim = undefined;
+    this.currentShotAim = undefined;
     this.match.setComputerPaused(next, true);
     this.playerChanged.emit(next);
   }
@@ -232,10 +305,13 @@ export class HumanController {
   }
 
   /**
-   * Passes to the teammate the stick points at, or straight ahead if nobody is there:
-   * along the ground, lofted to arrive at the teammate's head, or as a header of a high ball.
+   * Finds which teammate (if any) a pass would lock onto, and the ground point it aims for.
+   * Ground passes lead running teammates so the ball arrives in stride.
    */
-  private pass(stickDirection: Vec3, kind: 'ground' | 'lofted' | 'header'): void {
+  private resolvePass(
+    stickDirection: Vec3,
+    kind: PassKind,
+  ): { readonly wanted: Vec3; readonly target: Player | undefined; readonly aimPoint: Vec3 } {
     const player = this.current;
     const pointing = stickDirection.x * stickDirection.x + stickDirection.z * stickDirection.z > 0.04;
     const wanted = pointing ? stickDirection : forwardOf(player.yaw);
@@ -247,32 +323,69 @@ export class HumanController {
       mates.map((mate) => mate.position),
       this.feel.passAimAngle,
     );
-
     const target = mates[index];
+    if (target) {
+      const aimPoint =
+        kind === 'ground'
+          ? leadGroundPass(
+              own,
+              target.position,
+              target.velocity,
+              this.feel.passSpeed,
+              this.feel.passLift,
+              this.feel.passLead,
+            )
+          : target.position;
+      return { wanted, target, aimPoint };
+    }
+
+    const size = Math.max(Math.hypot(wanted.x, wanted.z), 0.0001);
+    const reach =
+      kind === 'lofted' ? this.feel.loftedPassDistance : Math.min(10, this.feel.passSpeed * 0.45);
+    return {
+      wanted,
+      target: undefined,
+      aimPoint: {
+        x: own.x + (wanted.x / size) * reach,
+        y: own.y,
+        z: own.z + (wanted.z / size) * reach,
+      },
+    };
+  }
+
+  /**
+   * Passes to the teammate the stick points at (with lead correction), or along the stick
+   * direction if nobody is in the cone: along the ground, lofted, or as a header.
+   */
+  private pass(stickDirection: Vec3, kind: 'ground' | 'lofted' | 'header'): void {
+    const player = this.current;
+    const own = player.position;
+    const { wanted, target, aimPoint } = this.resolvePass(
+      stickDirection,
+      kind === 'lofted' ? 'lofted' : 'ground',
+    );
+
     if (!target) {
       if (kind === 'header') {
         player.header(wanted, true);
       } else if (kind === 'lofted') {
-        const size = Math.hypot(wanted.x, wanted.z);
-        const reach = this.feel.loftedPassDistance / Math.max(size, 0.0001);
-        player.loftedPass({ x: own.x + wanted.x * reach, y: own.y, z: own.z + wanted.z * reach });
+        player.loftedPass(aimPoint);
       } else {
-        player.pass();
+        player.pass(wanted);
       }
       return;
     }
 
-    const theirs = target.position;
-    const toTarget = { x: theirs.x - own.x, y: 0, z: theirs.z - own.z };
+    const toAim = { x: aimPoint.x - own.x, y: 0, z: aimPoint.z - own.z };
     const hadBall = player.hasBall;
     let passed: boolean;
     if (kind === 'header') {
-      passed = player.header(toTarget, true);
+      passed = player.header(toAim, true);
     } else {
       if (kind === 'lofted') {
-        player.loftedPass(theirs, target.velocity);
+        player.loftedPass(target.position, target.velocity);
       } else {
-        player.pass(toTarget);
+        player.pass(toAim);
       }
       passed = hadBall && !player.hasBall;
     }

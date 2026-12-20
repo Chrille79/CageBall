@@ -113,10 +113,12 @@ export interface AiTuning {
   readonly tackleRange: number;
   /** How far ahead in time, in seconds, a chasing player aims in front of a rolling ball. */
   readonly ballLeadTime: number;
-  /** How much the formation slides along with the ball, 0 to 1. */
+  /** How much the team shifts up and down the pitch with the ball, 0 to 1. */
   readonly formationBallPull: number;
-  /** How far the formation moves forward when the team has the ball. */
+  /** How far ahead of the ball the attacking runner pushes when the team has the ball. */
   readonly attackPush: number;
+  /** How wide off-ball teammates spread towards the flanks in attack, in meters. */
+  readonly attackWidth: number;
   /** How far in front of the goal line the goalkeeper stands. */
   readonly keeperDistance: number;
   /** The goalkeeper runs out for a loose ball closer to the goal than this. */

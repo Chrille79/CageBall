@@ -83,6 +83,7 @@ export class Player implements BallHolder {
   private sprint = false;
   private tackleDirection: Vec3 = { x: 0, y: 0, z: 1 };
   private lastDiveSide: DiveSide = 'left';
+  private lastPassLofted = false;
   private currentYaw = 0;
   /** The yaw at the last two physics steps. The drawn player turns smoothly between them. */
   private previousYaw = 0;
@@ -162,6 +163,11 @@ export class Player implements BallHolder {
     return this.currentYaw;
   }
 
+  /** True when the player keeps facing the ball while sidestepping (goalkeeper without the ball). */
+  get facingBall(): boolean {
+    return this.watchesBall();
+  }
+
   /** False while tackling or knocked down. */
   get canAct(): boolean {
     return this.logic.state === PlayerState.Ready;
@@ -174,6 +180,23 @@ export class Player implements BallHolder {
   /** Which way, seen from the goalkeeper, the latest dive went. */
   get diveSide(): DiveSide {
     return this.lastDiveSide;
+  }
+
+  /** True when the latest pass was a lofted pass rather than along the ground. */
+  get wasLoftedPass(): boolean {
+    return this.lastPassLofted;
+  }
+
+  /** Height of the ball above this player's feet, in meters. */
+  get ballHeight(): number {
+    return this.ball.position.y - this.body.translation().y;
+  }
+
+  /** Horizontal distance from this player to the ball, in meters. */
+  get distanceToBall(): number {
+    const own = this.body.translation();
+    const ball = this.ball.position;
+    return Math.hypot(ball.x - own.x, ball.z - own.z);
   }
 
   /** Sets where the player wants to run, as a direction along the ground. Length 0 to 1. */
@@ -193,6 +216,7 @@ export class Player implements BallHolder {
    */
   pass(direction?: Vec3): void {
     this.face(direction);
+    this.lastPassLofted = false;
     if (this.logic.tryPass()) {
       this.ball.kick(kickVelocity(this.currentYaw, this.feel.passSpeed, this.feel.passLift));
     }
@@ -229,6 +253,7 @@ export class Player implements BallHolder {
     if ((end.x - own.x) ** 2 + (end.z - own.z) ** 2 >= 0.0001) {
       this.currentYaw = yawOf({ x: end.x - own.x, y: 0, z: end.z - own.z });
     }
+    this.lastPassLofted = true;
     if (this.logic.tryPass()) {
       this.ball.kick(kick.velocity);
     }
@@ -392,6 +417,8 @@ export class Player implements BallHolder {
     this.steppedYaw = yaw;
     this.currentPosition = { ...position };
     this.previousPosition = { ...position };
+    this.root.position.set(position.x, position.y, position.z);
+    this.root.rotation.set(0, yaw * DEGREES_TO_RADIANS, 0);
   }
 
   /** From {@link BallHolder}: the ball passes through the player who has it. */
@@ -414,7 +441,9 @@ export class Player implements BallHolder {
       from.z + (to.z - from.z) * blend,
     );
     const yaw = this.previousYaw + deltaAngle(this.previousYaw, this.steppedYaw) * blend;
-    this.root.rotation.y = yaw * DEGREES_TO_RADIANS;
+    // Set all three axes explicitly: goal replays write root.quaternion via slerp, which can
+    // leave Euler x/z at ±π and flip the character backwards if only rotation.y is overwritten.
+    this.root.rotation.set(0, yaw * DEGREES_TO_RADIANS, 0);
   }
 
   private timings(): PlayerTimings {
@@ -485,7 +514,7 @@ export class Player implements BallHolder {
         if (this.watchesBall()) {
           this.turnTowardsBall(deltaTime);
         } else {
-          this.turnTowardsMove(deltaTime);
+          this.turnTowardsMove(deltaTime, flat);
         }
         break;
       }
@@ -515,9 +544,22 @@ export class Player implements BallHolder {
     }
   }
 
-  private turnTowardsMove(deltaTime: number): void {
+  private turnTowardsMove(deltaTime: number, velocity: Vec3): void {
     const move = this.moveInput;
-    if (move.x * move.x + move.z * move.z < 0.01) {
+    const hasMove = move.x * move.x + move.z * move.z >= 0.01;
+    const speed = Math.hypot(velocity.x, velocity.z);
+
+    // While braking from a fast run in the opposite direction without the ball, keep facing
+    // the actual movement until the body slows down instead of spinning backwards mid-slide.
+    if (!this.logic.hasBall && hasMove && speed > 2) {
+      const opposing = velocity.x * move.x + velocity.z * move.z < -0.1 * speed;
+      if (opposing) {
+        this.currentYaw = turnTowards(this.currentYaw, yawOf(velocity), this.feel.turnSpeed * deltaTime);
+        return;
+      }
+    }
+
+    if (!hasMove) {
       return;
     }
 

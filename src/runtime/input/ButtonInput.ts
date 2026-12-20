@@ -5,6 +5,7 @@ export const GamepadButton = {
   X: 2,
   Y: 3,
   LeftBumper: 4,
+  RightBumper: 5,
   RightTrigger: 7,
   View: 8,
   Menu: 9,

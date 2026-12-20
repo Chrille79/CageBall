@@ -58,6 +58,44 @@ export const soundSettings = defineSettings('sound', 'Ljud', {
   },
 });
 
+/** Background music during the lobby and the match. */
+export const musicSettings = defineSettings('music', 'Musik', {
+  volume: {
+    label: 'Volym',
+    description: 'Hur högt bakgrundsmusiken spelar. 0 = helt av, 1 = full volym.',
+    min: 0,
+    max: 1,
+    default: 0.35,
+    step: 0.05,
+  },
+  goalDuck: {
+    label: 'Dämpning vid mål',
+    description:
+      'Hur mycket musiken sänks vid mål, repris och slutsignal så att jubel och pipor hörs tydligt. 0 = oförändrad, 1 = helt tyst.',
+    min: 0,
+    max: 1,
+    default: 0.7,
+    step: 0.05,
+  },
+  lobbyVolume: {
+    label: 'Volym i lagvalet',
+    description:
+      'Hur starkt musiken spelar medan man väljer lag, jämfört med under matchen. 0 = tyst i lagvalet, 1 = lika högt som i matchen.',
+    min: 0,
+    max: 1,
+    default: 0.55,
+    step: 0.05,
+  },
+  fadeTime: {
+    label: 'Mjuk övergång',
+    description: 'Hur många sekunder det tar för musiken att tonas upp och ner vid mål och avspark.',
+    min: 0.1,
+    max: 3,
+    default: 0.6,
+    step: 0.05,
+  },
+});
+
 /** How loud each sound is. */
 export const soundVolumeSettings = defineSettings('soundVolume', 'Ljud – volym', {
   shot: volume('Skott', 'ett skott'),

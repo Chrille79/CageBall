@@ -79,7 +79,10 @@ export const characterAnimations = {
     jogLeft: './characters/animations/jog-left.fbx',
     jogRight: './characters/animations/jog-right.fbx',
     pass: './characters/animations/pass.fbx',
+    pass2: './characters/animations/pass-2.fbx',
+    loftedPass: './characters/animations/lofted-pass.fbx',
     shoot: './characters/animations/shoot.fbx',
+    hardShot: './characters/animations/hard-shot.fbx',
     /** The tackles. Which one plays is picked at random, or set in the settings. */
     tackle: './characters/animations/tackle.fbx',
     tackle2: './characters/animations/tackle-2.fbx',
@@ -93,6 +96,12 @@ export const characterAnimations = {
     standUp: './characters/animations/stand-up.fbx',
     keeperIdle: './characters/animations/keeper-idle.fbx',
     keeperCatch: './characters/animations/keeper-catch.fbx',
+    keeperBlock: './characters/animations/keeper-block.fbx',
+    keeperScoop: './characters/animations/keeper-scoop.fbx',
+    keeperThrow: './characters/animations/keeper-throw.fbx',
+    keeperDropKick: './characters/animations/keeper-drop-kick.fbx',
+    /** The goalkeeper waves and directs teammates while the ball is far away. */
+    keeperDirecting: './characters/animations/keeper-directing.fbx',
     /** The goalkeeper's disappointment when the other team scores. */
     keeperMiss: './characters/animations/keeper-miss.fbx',
     /** The goalkeeper throws themselves to their own left. */

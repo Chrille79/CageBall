@@ -12,10 +12,14 @@ export interface PlayerCommands {
   readonly moveY: number;
   /** True for as long as sprint is held. */
   readonly sprint: boolean;
-  /** True only on the frame the button went down. */
+  /** True only on the frame the pass button went down. */
   readonly pass: boolean;
-  /** True for as long as the pass button is held. A held pass is lifted. */
+  /** True for as long as the pass button is held while aiming a ground pass. */
   readonly passHeld: boolean;
+  /** True only on the frame the lofted-pass button went down. */
+  readonly loftedPass: boolean;
+  /** True for as long as the lofted-pass button is held while aiming a lofted pass. */
+  readonly loftedPassHeld: boolean;
   readonly shoot: boolean;
   /** True for as long as the shot button is held. A held shot gets harder. */
   readonly shootHeld: boolean;
@@ -31,6 +35,7 @@ const KEYS = {
   right: ['KeyD', 'ArrowRight'],
   sprint: ['ShiftLeft', 'ShiftRight'],
   pass: ['KeyJ'],
+  loftedPass: ['KeyI'],
   shoot: ['KeyK'],
   tackle: ['KeyL'],
   switchPlayer: ['KeyQ'],
@@ -40,8 +45,8 @@ const ALL_KEYS = new Set<string>(Object.values(KEYS).flat());
 
 /**
  * Reads one person's gamepad or the keyboard and turns it into commands.
- * Same buttons as the prototype: left stick to move, right trigger to sprint,
- * A to pass, B to shoot, X to tackle and the left bumper to switch player.
+ * Left stick to move, right trigger to sprint, A to aim/pass along the ground,
+ * right bumper to aim/loft a pass, B to shoot, X to tackle and left bumper to switch player.
  */
 export class PlayerInput {
   private readonly controls;
@@ -101,6 +106,8 @@ export class PlayerInput {
     let sprint = held(KEYS.sprint);
     let pass = pressed(KEYS.pass);
     let passHeld = held(KEYS.pass);
+    let loftedPass = pressed(KEYS.loftedPass);
+    let loftedPassHeld = held(KEYS.loftedPass);
     let shoot = pressed(KEYS.shoot);
     let shootHeld = held(KEYS.shoot);
     let tackle = pressed(KEYS.tackle);
@@ -119,6 +126,8 @@ export class PlayerInput {
       sprint ||= (pad.buttons[GamepadButton.RightTrigger]?.value ?? 0) >= this.controls.triggerPoint;
       pass ||= this.wentDown(pad, GamepadButton.A);
       passHeld ||= pad.buttons[GamepadButton.A]?.pressed === true;
+      loftedPass ||= this.wentDown(pad, GamepadButton.RightBumper);
+      loftedPassHeld ||= pad.buttons[GamepadButton.RightBumper]?.pressed === true;
       shoot ||= this.wentDown(pad, GamepadButton.B);
       shootHeld ||= pad.buttons[GamepadButton.B]?.pressed === true;
       tackle ||= this.wentDown(pad, GamepadButton.X);
@@ -127,7 +136,19 @@ export class PlayerInput {
       this.heldButtons.clear();
     }
 
-    return { moveX, moveY, sprint, pass, passHeld, shoot, shootHeld, tackle, switchPlayer };
+    return {
+      moveX,
+      moveY,
+      sprint,
+      pass,
+      passHeld,
+      loftedPass,
+      loftedPassHeld,
+      shoot,
+      shootHeld,
+      tackle,
+      switchPlayer,
+    };
   }
 
   private wentDown(pad: Gamepad, button: GamepadButton): boolean {

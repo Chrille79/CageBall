@@ -11,6 +11,7 @@ import type { LoadProgress } from '../core/loading/LoadProgress';
 import { SettingsStore } from '../core/settings/Settings';
 import { MatchPhase } from '../core/match/MatchFlow';
 import { ArenaColliders } from './arena/ArenaColliders';
+import { BackgroundMusic } from './audio/BackgroundMusic';
 import { SoundEffects } from './audio/SoundEffects';
 import { readArenaDimensions } from './arena/arenaDimensions';
 import { ArenaVisuals } from './arena/ArenaVisuals';
@@ -20,17 +21,21 @@ import { GoalReplay } from './replay/GoalReplay';
 import { ReplayRecorder } from './replay/ReplayRecorder';
 import { ReplayWipe } from './replay/ReplayWipe';
 import { Ball } from './ball/Ball';
+import { BallTrail } from './ball/BallTrail';
 import { MatchCamera } from './camera/MatchCamera';
 import { MatchHud } from './hud/MatchHud';
 import { TeamSelect } from './hud/TeamSelect';
 import { Match } from './match/Match';
 import { createRenderer, type RendererBackend } from './createRenderer';
 import { ButtonInput, GamepadButton } from './input/ButtonInput';
+import { GamepadRumble } from './input/GamepadRumble';
 import { PlayerInput } from './input/PlayerInput';
 import { PhysicsWorld } from './physics/PhysicsWorld';
 import { CharacterAssets } from './players/CharacterAssets';
 import { HumanController } from './players/HumanController';
 import { ControlMarker } from './players/ControlMarker';
+import { PassIndicator } from './players/PassIndicator';
+import { ShotIndicator } from './players/ShotIndicator';
 import { Lighting } from './scene/Lighting';
 import { NightSky } from './scene/NightSky';
 import { Picture } from './scene/Picture';
@@ -100,14 +105,19 @@ export async function startGame(
 
   // Both teams, with the computer steering everyone the person does not.
   const match = new Match(settings, physics, ball, characters);
+  const ballTrail = new BallTrail(settings, match, ball);
+  const rumble = new GamepadRumble(settings, match, ball);
+  const music = new BackgroundMusic(settings, match);
   const hud = new MatchHud(overlay, settings, match, camera.camera);
-  scene.add(match.group);
+  scene.add(match.group, ballTrail.mesh);
 
   // The people who play. They are put together when a match starts, from the picks in the lobby.
   interface Person {
     readonly input: PlayerInput;
     readonly controller: HumanController;
     readonly marker: ControlMarker;
+    readonly passIndicator: PassIndicator;
+    readonly shotIndicator: ShotIndicator;
   }
   let people: Person[] = [];
   const humans: HumanController[] = [];
@@ -118,9 +128,12 @@ export async function startGame(
       person.input.dispose();
       person.controller.dispose();
       person.marker.dispose();
+      person.passIndicator.dispose();
+      person.shotIndicator.dispose();
     }
     people = [];
     humans.length = 0;
+    rumble.setParticipants([]);
     hud.setControllers(humans);
   };
   const openTeamSelect = (): void => {
@@ -134,7 +147,8 @@ export async function startGame(
     }
 
     teamSelect.hide();
-    people = teamSelect.picks().map(({ device, team }) => {
+    const picks = teamSelect.picks();
+    people = picks.map(({ device, team }) => {
       const input = new PlayerInput(window, settings, device);
       const controller = new HumanController(settings, input, camera.camera, match, team);
       const marker = new ControlMarker(
@@ -143,10 +157,15 @@ export async function startGame(
         match.teamOf(team).color,
         camera.camera,
       );
-      scene.add(marker.mesh, marker.sprintBar);
-      return { input, controller, marker };
+      const passIndicator = new PassIndicator(settings, controller, match.teamOf(team).color);
+      const shotIndicator = new ShotIndicator(settings, controller);
+      scene.add(marker.mesh, marker.sprintBar, passIndicator.group, shotIndicator.group);
+      return { input, controller, marker, passIndicator, shotIndicator };
     });
     humans.push(...people.map((person) => person.controller));
+    rumble.setParticipants(
+      picks.map((pick, index) => ({ device: pick.device, controller: people[index]!.controller })),
+    );
     hud.setControllers(humans);
     match.flow.restart();
   };
@@ -166,6 +185,7 @@ export async function startGame(
     }
   });
   ball.energyFieldHit.subscribe(({ info, point }) => recorder.recordFieldHit(point, info.strength));
+  ballTrail.styled.subscribe(({ color, heat }) => recorder.recordTrail(color, heat));
   const replay = new GoalReplay(
     settings,
     match,
@@ -174,6 +194,7 @@ export async function startGame(
     new ReplayWipe(overlay),
     sounds,
     fieldEffects,
+    ballTrail,
   );
   replay.playbackStarted.subscribe(() => hud.hideBanner());
 
@@ -257,6 +278,7 @@ export async function startGame(
 
     input.update();
     sounds.update();
+    music.update(frameTime);
     teamSelect.update();
     rebuildArena();
     // During a replay the match stands still, and the replay shows the recording instead.
@@ -270,9 +292,11 @@ export async function startGame(
       match.updateVisuals(blend, gameTime);
       recorder.capture();
     }
-    replay.update(frameTime);
+    const replayTime = replay.update(frameTime);
     for (const person of people) {
       person.marker.update(frameTime);
+      person.passIndicator.update(frameTime, replay.showsReplay);
+      person.shotIndicator.update(frameTime, replay.showsReplay);
       // The ring and the sprint bar belong to the match, not to the replay.
       person.marker.mesh.visible = !replay.showsReplay;
       if (replay.showsReplay) {
@@ -284,6 +308,9 @@ export async function startGame(
       camera.update(frameTime);
       effects.shakeCamera(camera.camera);
     }
+    const trailTime = replay.showsReplay ? replayTime : replay.freezesMatch ? 0 : gameTime;
+    ballTrail.update(trailTime, camera.camera.position, !replay.showsReplay);
+    rumble.update(frameTime);
     sky.follow(camera.camera);
     hud.peopleHidden = replay.showsReplay;
     hud.update(elapsed);

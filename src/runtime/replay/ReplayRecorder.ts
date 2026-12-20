@@ -1,4 +1,5 @@
 import { Quaternion, type Object3D } from 'three/webgpu';
+import type { Rgb } from '../../content/palette';
 import type { SoundName } from '../../content/sounds';
 import type { Vec3 } from '../../core/math/Vec3';
 import type { PlayerCharacter } from '../players/PlayerCharacter';
@@ -14,10 +15,11 @@ const TRANSFORM_SIZE = 7;
 
 const scratch = new Quaternion();
 
-/** Something that happened that a replay shows again: a sound, or a hit on the energy field. */
+/** Something that happened that a replay shows again: a sound, a field hit, or a trail change. */
 export type ReplayEvent =
   | { readonly time: number; readonly kind: 'sound'; readonly name: SoundName; readonly loudness: number }
-  | { readonly time: number; readonly kind: 'fieldHit'; readonly point: Vec3; readonly strength: number };
+  | { readonly time: number; readonly kind: 'fieldHit'; readonly point: Vec3; readonly strength: number }
+  | { readonly time: number; readonly kind: 'trail'; readonly color: Rgb; readonly heat: number };
 
 /**
  * Remembers how everything looked during the last seconds of play: where the ball and every
@@ -130,6 +132,13 @@ export class ReplayRecorder {
   recordFieldHit(point: Vec3, strength: number): void {
     if (!this.paused) {
       this.events.push({ time: this.clock, kind: 'fieldHit', point: { ...point }, strength });
+    }
+  }
+
+  /** Remembers a change in the ball trail's color or heat, unless recording is paused. */
+  recordTrail(color: Rgb, heat: number): void {
+    if (!this.paused) {
+      this.events.push({ time: this.clock, kind: 'trail', color, heat });
     }
   }
 

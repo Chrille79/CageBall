@@ -10,6 +10,7 @@ import { Team } from '../../core/Team';
 import type { EnergyFieldEffects } from '../arena/EnergyFieldEffects';
 import type { SoundEffects } from '../audio/SoundEffects';
 import type { Ball } from '../ball/Ball';
+import type { BallTrail } from '../ball/BallTrail';
 import { cssColor } from '../hud/cssColor';
 import type { Match } from '../match/Match';
 import type { ReplayRecorder } from './ReplayRecorder';
@@ -44,6 +45,7 @@ export class GoalReplay {
   private readonly wipe: ReplayWipe;
   private readonly sounds: SoundEffects;
   private readonly fieldEffects: EnergyFieldEffects;
+  private readonly ballTrail: BallTrail;
 
   private state: State = 'idle';
   private skipRequested = false;
@@ -66,6 +68,7 @@ export class GoalReplay {
     wipe: ReplayWipe,
     sounds: SoundEffects,
     fieldEffects: EnergyFieldEffects,
+    ballTrail: BallTrail,
   ) {
     this.pace = settings.values(replaySettings);
     this.sweep = settings.values(replayCameraSettings);
@@ -76,6 +79,7 @@ export class GoalReplay {
     this.wipe = wipe;
     this.sounds = sounds;
     this.fieldEffects = fieldEffects;
+    this.ballTrail = ballTrail;
 
     const flow = match.flow;
     flow.goalScored.subscribe((team) => {
@@ -111,8 +115,8 @@ export class GoalReplay {
     }
   }
 
-  /** Call once per drawn frame with real seconds. */
-  update(realDeltaTime: number): void {
+  /** Call once per drawn frame with real seconds. Returns how much recorded game time passed. */
+  update(realDeltaTime: number): number {
     this.wipe.update(realDeltaTime, this.pace.wipeTime);
 
     // Someone left the match, for example to pick teams again.
@@ -121,22 +125,25 @@ export class GoalReplay {
       this.match.flow.phase !== MatchPhase.Replay
     ) {
       this.cancel();
-      return;
+      return 0;
     }
 
     if (!this.showsReplay) {
-      return;
+      return 0;
     }
 
+    const before = this.time;
     if (this.time < this.endTime) {
       const rate = replayRate(this.time, this.goalTime, this.pace);
       this.time = Math.min(this.endTime, this.time + realDeltaTime * rate);
     }
+    const stepped = this.time - before;
     this.showFrame(realDeltaTime);
 
     if (this.state === 'playing' && this.time >= this.endTime) {
       this.startOutro();
     }
+    return stepped;
   }
 
   private start(team: Team): void {
@@ -167,7 +174,16 @@ export class GoalReplay {
 
     this.state = 'playing';
     this.time = this.startTime;
+    this.ballTrail.clear();
     const events = this.recorder.recordedEvents;
+    for (const event of events) {
+      if (event.time >= this.startTime) {
+        break;
+      }
+      if (event.kind === 'trail') {
+        this.ballTrail.setStyle(event.color, event.heat);
+      }
+    }
     this.nextEvent = events.findIndex((event) => event.time >= this.startTime);
     if (this.nextEvent < 0) {
       this.nextEvent = events.length;
@@ -223,8 +239,10 @@ export class GoalReplay {
       this.nextEvent++;
       if (event.kind === 'sound') {
         this.sounds.play(event.name, event.loudness);
-      } else {
+      } else if (event.kind === 'fieldHit') {
         this.fieldEffects.showHit(event.point, event.strength);
+      } else {
+        this.ballTrail.setStyle(event.color, event.heat);
       }
     }
   }

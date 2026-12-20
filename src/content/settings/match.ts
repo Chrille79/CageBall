@@ -116,18 +116,28 @@ export const aiSettings = defineSettings('ai', 'Datorspelare', {
   formationBallPull: {
     label: 'Laget följer bollen',
     description:
-      'Hur mycket hela laget flyttar sig efter bollen. 0 = står kvar på sina platser, 1 = följer bollen över hela planen.',
+      'Hur högt hela laget kliver med bollen i anfall och hemåt i försvar. 0 = håller sig nära startplatsen, 1 = följer med hela vägen.',
     min: 0,
     max: 1,
-    default: 0.45,
+    default: 0.7,
   },
   attackPush: {
     label: 'Flyttar fram i anfall',
-    description: 'Hur långt laget flyttar fram när det har bollen, i meter.',
+    description:
+      'Hur långt framför bollhållaren den främsta lagkamraten löper i anfall, i meter. Högre = mer tryck mot mål.',
     min: 0,
     max: 15,
-    default: 4,
-    step: 0.1,
+    default: 7,
+    step: 0.5,
+  },
+  attackWidth: {
+    label: 'Anfallsbredd',
+    description:
+      'Hur brett lagkamraterna sprider ut sig åt kanterna i anfall för att bli spelbara, i meter.',
+    min: 1,
+    max: 10,
+    default: 5.5,
+    step: 0.5,
   },
   keeperDistance: {
     label: 'Målvaktens plats',

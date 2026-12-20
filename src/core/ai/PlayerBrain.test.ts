@@ -19,8 +19,9 @@ const tuning: AiTuning = {
   passMinDistance: 3,
   tackleRange: 2,
   ballLeadTime: 0.3,
-  formationBallPull: 0.4,
-  attackPush: 3,
+  formationBallPull: 0.7,
+  attackPush: 7,
+  attackWidth: 5.5,
   keeperDistance: 2,
   keeperRushDistance: 6,
   keeperShotSpeed: 8,
@@ -177,8 +178,70 @@ describe('PlayerBrain', () => {
     const decision = decide(1, [at(0, 0, withBall), at(-6, 5)], [at(15, 0)]);
 
     expect(decision.action).toBe(AiAction.None);
-    expect(decision.sprint).toBe(false);
     expect(decision.move.x).toBeGreaterThan(0);
+  });
+
+  describe('dynamic total-football positioning', () => {
+    it('pushes even a Defender forward into attacking support instead of retreating home', () => {
+      const defender = at(2, 0, {
+        homePosition: vec3(-11, 0, 0),
+        role: PlayerRole.Defender,
+      });
+      const team = [
+        at(-18, 0, keeper),
+        defender,
+        at(12, -4, { ...withBall, role: PlayerRole.Forward }),
+        at(10, 4, { role: PlayerRole.Midfielder }),
+      ];
+      const decision = decide(1, team, [at(15, 0)]);
+
+      // Defender moves forward into attacking support instead of retreating to homePosition (-11).
+      expect(decision.move.x).toBeGreaterThan(0.5);
+    });
+
+    it('lets whoever is furthest upfield take the far-post striker run regardless of role', () => {
+      // Here the Defender is ahead of the Forward while the Midfielder carries on the -Z wing.
+      const team = [
+        at(-18, 0, keeper),
+        at(8, 2, { homePosition: vec3(-11, 0, 0), role: PlayerRole.Defender }),
+        at(6, -5, { ...withBall, role: PlayerRole.Midfielder }),
+        at(-2, 0, { homePosition: vec3(-3, 0, 5), role: PlayerRole.Forward }),
+      ];
+      const strikerRun = decide(1, team, [at(16, 0)]);
+
+      // Defender is furthest forward so it pushes towards the far post (+X, +Z).
+      expect(strikerRun.move.x).toBeGreaterThan(0.5);
+      expect(strikerRun.move.z).toBeGreaterThan(0);
+    });
+
+    it('sprints to join a fast attack when far behind the play', () => {
+      const team = [
+        at(-18, 0, keeper),
+        at(-8, 0, { role: PlayerRole.Defender }),
+        at(12, -3, { ...withBall, role: PlayerRole.Forward }),
+        at(11, 4, { role: PlayerRole.Midfielder }),
+      ];
+      const trailer = decide(1, team, [at(16, 0)]);
+
+      expect(trailer.move.x).toBeGreaterThan(0.7);
+      expect(trailer.sprint).toBe(true);
+    });
+
+    it('assigns the deepest off-ball outfielder to cover goal-side in defense regardless of role', () => {
+      // Forward happens to be deepest while Defender is chasing the ball carrier.
+      const team = [
+        at(-18, 0, keeper),
+        at(0, 0, { role: PlayerRole.Defender }),
+        at(2, 4, { role: PlayerRole.Midfielder }),
+        at(-4, 6, { role: PlayerRole.Forward }),
+      ];
+      const opponents = [at(-2, 1, withBall), at(-6, -5)];
+      const sweeper = decide(3, team, opponents);
+
+      // Deepest player drops goal-side (-X) and tucks in towards the ball's Z lane.
+      expect(sweeper.move.x).toBeLessThan(-0.3);
+      expect(sweeper.move.z).toBeLessThan(0);
+    });
   });
 
   it('keeps the goalkeeper between the ball and the goal', () => {

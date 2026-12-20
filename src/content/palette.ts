@@ -31,6 +31,9 @@ export const palette = {
   ballPatch: [0.08, 0.09, 0.12],
   ballSeam: [0.05, 0.06, 0.09],
   ballSeamGlow: [0.2, 1.6, 1.4],
+  ballTrail: [0.25, 1.4, 1.35],
+  ballTrailHot: [2.2, 0.65, 0.08],
+  ballTrailCore: [2.4, 2.25, 1.9],
 
   floodlight: [1, 0.87, 0.7],
   nightSkyLight: [0.42, 0.55, 1],
@@ -46,6 +49,7 @@ export const palette = {
   sprintBarEmpty: [1.6, 0.15, 0.1],
   shotCharge: [1.8, 0.55, 0.05],
   shotChargeFull: [2.2, 1.8, 1.2],
+  passAimLofted: [2.1, 1.75, 0.4],
 } as const satisfies Record<string, Rgb>;
 
 /** The net of the goals: a fine hexagon mesh drawn with the same technique as the energy field. */

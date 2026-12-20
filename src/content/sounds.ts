@@ -46,3 +46,6 @@ export const soundFiles = {
 } as const satisfies Record<string, readonly string[]>;
 
 export type SoundName = keyof typeof soundFiles;
+
+/** Background music played during the match and lobby, relative to the page. */
+export const musicFile = './sounds/music.m4a';

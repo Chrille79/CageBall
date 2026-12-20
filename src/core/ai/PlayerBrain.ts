@@ -28,13 +28,16 @@ const ARRIVE_DISTANCE = 0.6;
 const SLOW_DOWN_DISTANCE = 2;
 const PASS_LANE_WIDTH = 1.4;
 const EDGE_MARGIN = 1.5;
+/** Off-ball players sprint to catch up when farther than this from their target spot, in meters. */
+const OFF_BALL_SPRINT_DISTANCE = 7;
 /** A shot that would pass this far outside a post still makes the goalkeeper react, in meters. */
 const POST_MARGIN = 0.5;
 
 /**
- * Simple football brain for one player nobody is steering. With the ball: shoot when close,
- * pass when pressed, otherwise run at the goal. Without it: the closest player hunts the ball
- * and the rest hold the formation. The goalkeeper guards the goal.
+ * Dynamic 3v3 football brain for one player nobody is steering. With the ball: shoot when close,
+ * cross or pass when open/pressed, otherwise drive at the goal. Without it: in attack, teammates
+ * dynamically split into a far-post striker and high attacking support; in defense, the closest
+ * presses the ball while the deepest covers goal-side and the third marks open threats.
  * The same seed and the same snapshots always give the same decisions.
  */
 export class PlayerBrain {
@@ -79,7 +82,8 @@ export class PlayerBrain {
       return save ?? decideKeeper(snapshot, tuning, self, ballIsLoose, chaseTarget);
     }
 
-    if (!teamHasBall && indexOfChaser(snapshot, chaseTarget) === snapshot.selfIndex) {
+    const chaserIndex = teamHasBall ? -1 : indexOfChaser(snapshot, chaseTarget);
+    if (!teamHasBall && chaserIndex === snapshot.selfIndex) {
       const toTarget = flat(sub(chaseTarget, self.position));
       const inReach = opponentHolder !== undefined && length(toTarget) <= tuning.tackleRange;
       const direction = flatDirection(toTarget);
@@ -91,8 +95,16 @@ export class PlayerBrain {
       };
     }
 
-    const spot = formationSpot(snapshot, tuning, self, teamHasBall);
-    return { move: moveTo(self.position, spot), sprint: false, action: AiAction.None, aim: ZERO };
+    const spot = teamHasBall
+      ? attackSpot(snapshot, tuning, self)
+      : defendSpot(snapshot, tuning, chaserIndex);
+    const distance = length(flat(sub(spot, self.position)));
+    return {
+      move: moveTo(self.position, spot),
+      sprint: distance > OFF_BALL_SPRINT_DISTANCE,
+      action: AiAction.None,
+      aim: ZERO,
+    };
   }
 
   private decideWithBall(snapshot: AiSnapshot, tuning: AiTuning, self: AiPlayerInfo): AiDecision {
@@ -288,22 +300,196 @@ function decideKeeper(
   return { move: moveTo(self.position, spot), sprint: false, action: AiAction.None, aim: ZERO };
 }
 
-/** Where a player without a job stands: the formation spot, dragged along with the ball. */
-function formationSpot(
-  snapshot: AiSnapshot,
-  tuning: AiTuning,
-  self: AiPlayerInfo,
-  teamHasBall: boolean,
-): Vec3 {
-  let x = self.homePosition.x + snapshot.ballPosition.x * tuning.formationBallPull;
-  const z = self.homePosition.z + snapshot.ballPosition.z * tuning.formationBallPull * 0.5;
-  if (teamHasBall) {
-    x += snapshot.attackDirection * tuning.attackPush;
-  }
-
+/**
+ * Dynamic attacking position when our team has the ball. Whoever is already furthest forward
+ * becomes the far-post striker pushing into the box; the next teammate becomes high attacking
+ * support so the whole team applies pressure instead of retreating to fixed home spots.
+ */
+function attackSpot(snapshot: AiSnapshot, tuning: AiTuning, self: AiPlayerInfo): Vec3 {
+  const dir = snapshot.attackDirection;
   const halfLength = Math.max(0, snapshot.pitchLength * 0.5 - EDGE_MARGIN);
   const halfWidth = Math.max(0, snapshot.pitchWidth * 0.5 - EDGE_MARGIN);
-  return vec3(clamp(x, -halfLength, halfLength), 0, clamp(z, -halfWidth, halfWidth));
+  const holder = snapshot.teammates.find((mate) => mate.hasBall);
+  const ballPos = holder ? holder.position : snapshot.ballPosition;
+  const holderProgress = ballPos.x * dir;
+
+  const runners = snapshot.teammates
+    .map((player, index) => ({
+      player,
+      index,
+      score: player.position.x * dir + player.homePosition.x * dir * 0.08,
+    }))
+    .filter(({ player }) => player.role !== PlayerRole.Goalkeeper && !player.hasBall)
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+
+  const rank = runners.findIndex((entry) => entry.index === snapshot.selfIndex);
+  const farSide =
+    Math.abs(ballPos.z) > 2.5
+      ? -Math.sign(ballPos.z)
+      : (runners[0]?.player.position.z ?? self.position.z) >=
+          (runners[1]?.player.position.z ?? 0)
+        ? 1
+        : -1;
+  const width = Math.min(halfWidth * 0.8, tuning.attackWidth);
+  const maxForward = Math.max(0, halfLength - 2.2);
+
+  let targetProgress: number;
+  let targetZ: number;
+
+  if (rank <= 0) {
+    // Striker / far-post runner: push ahead of the ball into scoring and crossing range.
+    targetProgress = clamp(
+      Math.max(holderProgress + tuning.attackPush, halfLength * 0.25),
+      -halfLength * 0.2,
+      maxForward,
+    );
+    const boxWidth =
+      targetProgress > halfLength * 0.6 ? Math.min(width, snapshot.goalWidth * 0.72) : width;
+    targetZ = farSide * boxWidth;
+  } else if (rank === 1) {
+    // Attacking support / trailer: push up with the attack as a second passing option and rebounder.
+    const pulled = holderProgress * tuning.formationBallPull + tuning.attackPush * 0.45;
+    const trailing = holderProgress - 4.5;
+    targetProgress =
+      holderProgress > halfLength * 0.45
+        ? Math.min(holderProgress - 2.5, Math.max(trailing, pulled))
+        : Math.max(trailing, pulled);
+    targetProgress = clamp(targetProgress, -halfLength * 0.4, maxForward - 3);
+    // Smoothly shift from opposite wing (when ball is central) to central cut-back (when ball is wide).
+    const wideBlend = clamp(Math.abs(ballPos.z) / 5, 0, 1);
+    const oppositeWing = -farSide * width * 0.85;
+    const centralSupport = clamp(ballPos.z * 0.2, -width * 0.45, width * 0.45);
+    targetZ = oppositeWing * (1 - wideBlend) + centralSupport * wideBlend;
+  } else {
+    targetProgress = clamp(
+      holderProgress * tuning.formationBallPull - 2,
+      -halfLength * 0.5,
+      maxForward - 5,
+    );
+    targetZ = clamp(self.homePosition.z, -halfWidth, halfWidth);
+  }
+
+  const base = vec3(
+    clamp(targetProgress * dir, -halfLength, halfLength),
+    0,
+    clamp(targetZ, -halfWidth, halfWidth),
+  );
+  return nudgeIntoOpenSpace(snapshot, self.position, ballPos, base, halfWidth);
+}
+
+/**
+ * Dynamic defensive position when the other team has the ball or it is loose.
+ * Whoever is already furthest back takes the sweeper role goal-side of the ball;
+ * the next player marks the most dangerous free opponent or screens midfield.
+ */
+function defendSpot(
+  snapshot: AiSnapshot,
+  tuning: AiTuning,
+  chaserIndex: number,
+): Vec3 {
+  const dir = snapshot.attackDirection;
+  const halfLength = Math.max(0, snapshot.pitchLength * 0.5 - EDGE_MARGIN);
+  const halfWidth = Math.max(0, snapshot.pitchWidth * 0.5 - EDGE_MARGIN);
+  const ballProgress = snapshot.ballPosition.x * dir;
+  const minDefenseProgress = -halfLength + tuning.keeperDistance + 3.2;
+
+  const defenders = snapshot.teammates
+    .map((player, index) => ({
+      player,
+      index,
+      score: player.position.x * dir + player.homePosition.x * dir * 0.08,
+    }))
+    .filter(({ player, index }) => player.role !== PlayerRole.Goalkeeper && index !== chaserIndex)
+    .sort((a, b) => a.score - b.score || a.index - b.index);
+
+  const rank = defenders.findIndex((entry) => entry.index === snapshot.selfIndex);
+
+  if (rank <= 0) {
+    // Dynamic sweeper: stay goal-side between the ball and our own goal.
+    const desired = clamp(
+      ballProgress * tuning.formationBallPull - 5,
+      minDefenseProgress,
+      Math.max(minDefenseProgress, Math.min(ballProgress - 3.5, halfLength * 0.25)),
+    );
+    const z = clamp(snapshot.ballPosition.z * 0.45, -halfWidth * 0.6, halfWidth * 0.6);
+    return vec3(clamp(desired * dir, -halfLength, halfLength), 0, z);
+  }
+
+  // Second defender: mark the most dangerous free opponent near our half, goal-side.
+  const threat = mostDangerousFreeOpponent(snapshot, dir, halfLength * 0.35);
+  if (threat) {
+    const markProgress = clamp(
+      threat.position.x * dir - 1.8,
+      minDefenseProgress,
+      halfLength * 0.45,
+    );
+    const markZ = clamp(threat.position.z * 0.9, -halfWidth, halfWidth);
+    return vec3(clamp(markProgress * dir, -halfLength, halfLength), 0, markZ);
+  }
+
+  const screenProgress = clamp(
+    ballProgress * tuning.formationBallPull - 1,
+    -halfLength * 0.3,
+    halfLength * 0.45,
+  );
+  const screenZ = clamp(-snapshot.ballPosition.z * 0.5, -halfWidth * 0.65, halfWidth * 0.65);
+  return vec3(clamp(screenProgress * dir, -halfLength, halfLength), 0, screenZ);
+}
+
+/** Shifts an attacking spot sideways if an opponent blocks the pass lane or crowds it. */
+function nudgeIntoOpenSpace(
+  snapshot: AiSnapshot,
+  selfPos: Vec3,
+  ballPos: Vec3,
+  spot: Vec3,
+  halfWidth: number,
+): Vec3 {
+  const crowded = nearestOf(snapshot.opponents, spot).distance < 2.6;
+  const blocked = laneIsBlocked(snapshot, ballPos, spot);
+  if (!crowded && !blocked) {
+    return spot;
+  }
+
+  const candidates = [
+    spot,
+    vec3(spot.x, 0, clamp(spot.z + 2.8, -halfWidth, halfWidth)),
+    vec3(spot.x, 0, clamp(spot.z - 2.8, -halfWidth, halfWidth)),
+  ];
+  let best = spot;
+  let bestScore = -Infinity;
+  for (const candidate of candidates) {
+    const space = Math.min(nearestOf(snapshot.opponents, candidate).distance, 6);
+    const clear = laneIsBlocked(snapshot, ballPos, candidate) ? 0 : 4;
+    // Slight preference for the closer lateral side to avoid flip-flopping between +Z and -Z.
+    const closeness = -Math.abs(candidate.z - selfPos.z) * 0.08;
+    const score = space + clear + closeness;
+    if (score > bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/** The opponent without the ball closest to our own goal, up to `maxProgress` along our attack axis. */
+function mostDangerousFreeOpponent(
+  snapshot: AiSnapshot,
+  dir: 1 | -1,
+  maxProgress: number,
+): AiPlayerInfo | undefined {
+  let best: AiPlayerInfo | undefined;
+  let lowestProgress = maxProgress;
+  for (const opponent of snapshot.opponents) {
+    if (opponent.hasBall || opponent.role === PlayerRole.Goalkeeper) {
+      continue;
+    }
+    const progress = opponent.position.x * dir;
+    if (progress < lowestProgress) {
+      lowestProgress = progress;
+      best = opponent;
+    }
+  }
+  return best;
 }
 
 /** The outfield teammate that should hunt the ball: the closest one that is on their feet. */

@@ -13,6 +13,7 @@ import {
   playerAnimationSettings,
   playerSettings,
 } from '../../content/settings/player';
+import { soundSettings } from '../../content/settings/sound';
 import { PlayerRole } from '../../core/ai/AiTypes';
 import { smoothDamp } from '../../core/camera/CameraFraming';
 import { forwardOf } from '../../core/players/PlayerMotion';
@@ -32,6 +33,7 @@ type Pose =
   | 'bicycleKick'
   | 'dive'
   | 'keeperCatch'
+  | 'keeperDirecting'
   | 'keeperMiss'
   | 'stunned'
   | 'standUp';
@@ -48,6 +50,7 @@ const POSES: readonly Pose[] = [
   'bicycleKick',
   'dive',
   'keeperCatch',
+  'keeperDirecting',
   'keeperMiss',
   'stunned',
   'standUp',
@@ -93,6 +96,7 @@ export class PlayerCharacter {
   private readonly timing;
   private readonly feel;
   private readonly highBall;
+  private readonly sound;
   private readonly mixer: AnimationMixer;
   /** Every clip the figure can show, in the order they were made. Used to record the pose for replays. */
   private readonly actions: AnimationAction[] = [];
@@ -100,6 +104,14 @@ export class PlayerCharacter {
   private readonly steps: Record<Step, AnimationAction>;
   private readonly moves: Record<MovePose, AnimationAction>;
   private readonly dives: { left: AnimationAction; right: AnimationAction };
+  private readonly passClips: readonly AnimationAction[];
+  private readonly loftedPassClip: AnimationAction;
+  private readonly normalShotClip: AnimationAction;
+  private readonly hardShotClip: AnimationAction;
+  private readonly keeperThrowClip: AnimationAction;
+  private readonly keeperDropKickClip: AnimationAction;
+  private readonly keeperSaveClips: readonly AnimationAction[];
+  private readonly keeperScoopClip: AnimationAction;
   private readonly tackles: readonly TackleVariant[];
   private readonly headers: readonly HeaderVariant[];
   /** Where in the playing header clip the head meets the ball. */
@@ -123,6 +135,8 @@ export class PlayerCharacter {
   private speed = 0;
   private speedChange = 0;
   private timeOnGround = 0;
+  /** Seconds until a calm goalkeeper waves to direct their teammates. */
+  private directingCooldown = 6;
   /** A goal went in while the goalkeeper was down or diving. Shown once they are up again. */
   private missPending = false;
 
@@ -137,6 +151,7 @@ export class PlayerCharacter {
     this.timing = bodySized(settings, playerAnimationSettings);
     this.feel = settings.values(playerSettings);
     this.highBall = settings.values(highBallSettings);
+    this.sound = settings.values(soundSettings);
     this.weights.locomotion = 1;
 
     const model = assets.create(characterId, teamColor);
@@ -190,26 +205,48 @@ export class PlayerCharacter {
       { action: action('header', false), contact: characterAnimations.contactTimes.header },
       { action: action('header2', false), contact: characterAnimations.contactTimes.header2 },
     ];
+    this.passClips = [action('pass', false), action('pass2', false)];
+    this.loftedPassClip = action('loftedPass', false);
+    this.normalShotClip = action('shoot', false);
+    this.hardShotClip = action('hardShot', false);
+    this.keeperThrowClip = action('keeperThrow', false);
+    this.keeperDropKickClip = action('keeperDropKick', false);
+    this.keeperSaveClips = [action('keeperCatch', false), action('keeperBlock', false)];
+    this.keeperScoopClip = action('keeperScoop', false);
     this.moves = {
-      pass: action('pass', false),
-      shoot: action('shoot', false),
+      pass: this.passClips[0]!,
+      shoot: this.normalShotClip,
       tackle: this.tackles[0]!.action,
       header: this.headers[0]!.action,
       bicycleKick: action('bicycleKick', false),
       dive: this.dives.left,
-      keeperCatch: action('keeperCatch', false),
+      keeperCatch: this.keeperSaveClips[0]!,
+      keeperDirecting: action('keeperDirecting', false),
       keeperMiss: action('keeperMiss', false),
       stunned: action('stunned', false),
       standUp: action('standUp', false),
     };
 
     const logic = player.logic;
-    logic.passed.subscribe(() =>
-      this.show('pass', this.timing.passFadeTime, this.timing.passStartOffset),
-    );
-    logic.shot.subscribe(() =>
-      this.show('shoot', this.timing.shootFadeTime, this.timing.shootStartOffset),
-    );
+    logic.passed.subscribe(() => {
+      const clip = this.isKeeper
+        ? this.keeperThrowClip
+        : player.wasLoftedPass
+          ? this.loftedPassClip
+          : (this.passClips[Math.floor(Math.random() * this.passClips.length)] ?? this.passClips[0]!);
+      this.useMove('pass', clip);
+      this.show('pass', this.timing.passFadeTime, this.isKeeper ? 0.15 : this.timing.passStartOffset);
+    });
+    player.shotFired.subscribe((charged) => {
+      const isHard = charged >= this.sound.hardShotFrom;
+      const clip = this.isKeeper
+        ? this.keeperDropKickClip
+        : isHard
+          ? this.hardShotClip
+          : this.normalShotClip;
+      this.useMove('shoot', clip);
+      this.show('shoot', this.timing.shootFadeTime, this.timing.shootStartOffset);
+    });
     logic.tackleStarted.subscribe(() => {
       const tackle = this.pickTackle();
       this.useMove('tackle', tackle.action);
@@ -251,6 +288,12 @@ export class PlayerCharacter {
     logic.saved.subscribe(() => {
       // A ball caught in the middle of a dive is shown by the dive itself.
       if (logic.state === PlayerState.Ready) {
+        const clip =
+          player.ballHeight < 0.65
+            ? this.keeperScoopClip
+            : (this.keeperSaveClips[Math.floor(Math.random() * this.keeperSaveClips.length)] ??
+              this.keeperSaveClips[0]!);
+        this.useMove('keeperCatch', clip);
         this.show('keeperCatch', this.timing.catchFadeTime, 0);
       }
     });
@@ -313,6 +356,22 @@ export class PlayerCharacter {
   /** Goes straight back to standing, without any blending. Used when everyone lines up. */
   stand(): void {
     this.missPending = false;
+    this.directingCooldown = 5 + Math.random() * 5;
+    this.speed = 0;
+    this.speedChange = 0;
+    // Replays write weights directly onto every clip in `this.actions`, including alternate
+    // variants (pass2, tackle2, hardShot, etc.). Clear all of them so none stay stuck.
+    for (const action of this.actions) {
+      action.setEffectiveWeight(0);
+    }
+    for (const pose of POSES) {
+      this.weights[pose] = pose === 'locomotion' ? 1 : 0;
+    }
+    this.stepWeights.jog = 1;
+    this.stepWeights.jogBackward = 0;
+    this.stepWeights.jogLeft = 0;
+    this.stepWeights.jogRight = 0;
+    this.idle.setEffectiveWeight(1);
     this.show('locomotion', 0, 0);
   }
 
@@ -371,11 +430,25 @@ export class PlayerCharacter {
       if (this.hasPlayed(this.moves.keeperCatch, CATCH_EXIT_POINT)) {
         this.show('locomotion', timing.catchExitTime, 0);
       }
+    } else if (this.pose === 'keeperDirecting') {
+      const running = this.speed > timing.jogBlendSpeed * MISS_BREAK_SPEED;
+      const ballNear = this.player.distanceToBall < 16;
+      if (running || ballNear || this.hasPlayed(this.moves.keeperDirecting, CATCH_EXIT_POINT)) {
+        this.show('locomotion', timing.missExitTime, 0);
+      }
     } else if (this.pose === 'keeperMiss') {
       // Over when the movement is, or as soon as the goalkeeper has to run again.
       const running = this.speed > timing.jogBlendSpeed * MISS_BREAK_SPEED;
       if (running || this.hasPlayed(this.moves.keeperMiss, CATCH_EXIT_POINT)) {
         this.show('locomotion', timing.missExitTime, 0);
+      }
+    } else if (this.pose === 'locomotion' && this.isKeeper) {
+      if (this.speed < 0.35 && this.player.distanceToBall > 18) {
+        this.directingCooldown -= deltaTime;
+        if (this.directingCooldown <= 0) {
+          this.directingCooldown = 8 + Math.random() * 6;
+          this.show('keeperDirecting', 0.25, 0);
+        }
       }
     } else if (this.pose === 'stunned') {
       this.timeOnGround += deltaTime;
@@ -415,22 +488,28 @@ export class PlayerCharacter {
 
     const velocity = this.player.velocity;
     const size = Math.hypot(velocity.x, velocity.z);
-    if (size < 0.2) {
-      // Standing still: keep the last way of running, it fades out with the speed anyway.
+    if (size < 0.2 && this.player.facingBall) {
+      // Goalkeeper standing still: keep the last step blend, it fades out with speed anyway.
       return;
     }
 
-    const forward = forwardOf(this.player.yaw);
-    const left = forwardOf(this.player.yaw + 90);
-    const ahead = (velocity.x * forward.x + velocity.z * forward.z) / size;
-    const aside = (velocity.x * left.x + velocity.z * left.z) / size;
-    const total = Math.abs(ahead) + Math.abs(aside);
-    const wanted: Record<Step, number> = {
-      jog: Math.max(0, ahead) / total,
-      jogBackward: Math.max(0, -ahead) / total,
-      jogLeft: Math.max(0, aside) / total,
-      jogRight: Math.max(0, -aside) / total,
-    };
+    let wanted: Record<Step, number>;
+    if (!this.player.facingBall) {
+      // Outfield players always turn into their run, so they only use the forward jog clip.
+      wanted = { jog: 1, jogBackward: 0, jogLeft: 0, jogRight: 0 };
+    } else {
+      const forward = forwardOf(this.player.yaw);
+      const left = forwardOf(this.player.yaw + 90);
+      const ahead = (velocity.x * forward.x + velocity.z * forward.z) / size;
+      const aside = (velocity.x * left.x + velocity.z * left.z) / size;
+      const total = Math.abs(ahead) + Math.abs(aside);
+      wanted = {
+        jog: Math.max(0, ahead) / total,
+        jogBackward: Math.max(0, -ahead) / total,
+        jogLeft: Math.max(0, aside) / total,
+        jogRight: Math.max(0, -aside) / total,
+      };
+    }
 
     const follow =
       timing.speedSmoothTime > 0 ? 1 - Math.exp(-deltaTime / timing.speedSmoothTime) : 1;

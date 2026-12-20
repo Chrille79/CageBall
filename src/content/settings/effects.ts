@@ -115,3 +115,92 @@ export const goalCelebrationSettings = defineSettings('goalCelebration', 'Målfi
     step: 0.05,
   },
 });
+
+/** How much one kind of event rumbles a gamepad. */
+function rumbleFrom(label: string, what: string, initial: number): NumberSettingDef {
+  return {
+    label,
+    description: `Hur mycket handkontrollen skakar vid ${what}. 0 = inget skak, 1 = fullt skak.`,
+    min: 0,
+    max: 1,
+    default: initial,
+    step: 0.05,
+  };
+}
+
+/** How the gamepads vibrate when you kick, tackle, save or score. */
+export const rumbleSettings = defineSettings('rumble', 'Handkontroll – skak', {
+  strength: {
+    label: 'Skakets styrka',
+    description:
+      'Ratten för hur mycket handkontrollerna skakar. 0 = helt av, 1 = normalt, 2 = dubbelt så starkt.',
+    min: 0,
+    max: 2,
+    default: 1,
+    step: 0.05,
+  },
+  shot: rumbleFrom('Skak vid skott', 'ditt skott. Laddade skott och cykelsparkar skakar mer', 0.55),
+  pass: rumbleFrom('Skak vid pass', 'din passning eller nick', 0.2),
+  tackle: rumbleFrom('Skak vid tackling', 'en tackling som fäller dig eller din motståndare', 0.7),
+  save: rumbleFrom('Skak vid räddning', 'en målvaktsräddning', 0.5),
+  energyField: rumbleFrom('Skak vid energifältet', 'en hård träff i energifältet', 0.45),
+  goal: rumbleFrom('Skak vid mål', 'ett mål', 1),
+});
+
+/** The glowing ribbon that trails behind a fast or hard-kicked ball. */
+export const ballTrailSettings = defineSettings('ballTrail', 'Bollspår', {
+  glow: {
+    label: 'Sken',
+    description:
+      'Hur starkt bollspåret lyser. 0 = inget spår alls, högre = kraftigare glöd.',
+    min: 0,
+    max: 4,
+    default: 1.8,
+    step: 0.05,
+  },
+  length: {
+    label: 'Längd',
+    description:
+      'Hur många sekunder spåret ligger kvar bakom bollen. Längre tid ger en längre svans.',
+    min: 0.05,
+    max: 1.5,
+    default: 0.35,
+    step: 0.05,
+  },
+  width: {
+    label: 'Bredd',
+    description:
+      'Hur brett spåret är jämfört med bollen. 1 = lika brett som bollen.',
+    min: 0.2,
+    max: 2,
+    default: 0.95,
+    step: 0.05,
+  },
+  minSpeed: {
+    label: 'Fart där spåret börjar',
+    description:
+      'Hur fort bollen måste gå (i meter per sekund) innan spåret börjar synas.',
+    min: 0,
+    max: 30,
+    default: 10,
+    step: 0.5,
+  },
+  fullSpeed: {
+    label: 'Fart för fullt spår',
+    description:
+      'Vid vilken fart (i meter per sekund) spåret lyser med full styrka.',
+    min: 10,
+    max: 50,
+    default: 28,
+    step: 1,
+  },
+  chargedBoost: {
+    label: 'Extra glöd vid hårt skott',
+    description:
+      'Hur mycket extra eldigt spåret blir vid laddade skott och cykelsparkar. 0 = ingen extra glöd.',
+    min: 0,
+    max: 2,
+    default: 1,
+    step: 0.05,
+  },
+});
