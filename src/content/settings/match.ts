@@ -119,7 +119,25 @@ export const aiSettings = defineSettings('ai', 'Datorspelare', {
       'Hur högt hela laget kliver med bollen i anfall och hemåt i försvar. 0 = håller sig nära startplatsen, 1 = följer med hela vägen.',
     min: 0,
     max: 1,
-    default: 0.7,
+    default: 0.55,
+  },
+  roleDiscipline: {
+    label: 'Håller sin position',
+    description:
+      'Hur mycket spelarna håller fast vid sin egen roll (back, mittfältare, anfallare) och sin del av planen. 0 = alla byter fritt, 1 = håller sig hårt till sin position.',
+    min: 0,
+    max: 1,
+    default: 0.55,
+    step: 0.05,
+  },
+  teammateSpacing: {
+    label: 'Avstånd mellan spelare',
+    description:
+      'Hur långt ifrån bollen och varandra lagkamraterna utan boll försöker hålla sig, i meter. Högre = mer utspritt lag och mindre knattefotboll.',
+    min: 2,
+    max: 15,
+    default: 8,
+    step: 0.5,
   },
   attackPush: {
     label: 'Flyttar fram i anfall',
@@ -127,7 +145,7 @@ export const aiSettings = defineSettings('ai', 'Datorspelare', {
       'Hur långt framför bollhållaren den främsta lagkamraten löper i anfall, i meter. Högre = mer tryck mot mål.',
     min: 0,
     max: 15,
-    default: 7,
+    default: 8,
     step: 0.5,
   },
   attackWidth: {
@@ -135,8 +153,8 @@ export const aiSettings = defineSettings('ai', 'Datorspelare', {
     description:
       'Hur brett lagkamraterna sprider ut sig åt kanterna i anfall för att bli spelbara, i meter.',
     min: 1,
-    max: 10,
-    default: 5.5,
+    max: 14,
+    default: 8.5,
     step: 0.5,
   },
   keeperDistance: {

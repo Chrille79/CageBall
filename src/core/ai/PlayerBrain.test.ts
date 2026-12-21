@@ -19,9 +19,11 @@ const tuning: AiTuning = {
   passMinDistance: 3,
   tackleRange: 2,
   ballLeadTime: 0.3,
-  formationBallPull: 0.7,
-  attackPush: 7,
-  attackWidth: 5.5,
+  formationBallPull: 0.55,
+  roleDiscipline: 0.55,
+  teammateSpacing: 8,
+  attackPush: 8,
+  attackWidth: 8.5,
   keeperDistance: 2,
   keeperRushDistance: 6,
   keeperShotSpeed: 8,
@@ -217,7 +219,7 @@ describe('PlayerBrain', () => {
     it('sprints to join a fast attack when far behind the play', () => {
       const team = [
         at(-18, 0, keeper),
-        at(-8, 0, { role: PlayerRole.Defender }),
+        at(-12, 0, { role: PlayerRole.Defender, homePosition: vec3(-11, 0, 0) }),
         at(12, -3, { ...withBall, role: PlayerRole.Forward }),
         at(11, 4, { role: PlayerRole.Midfielder }),
       ];
@@ -225,6 +227,80 @@ describe('PlayerBrain', () => {
 
       expect(trailer.move.x).toBeGreaterThan(0.7);
       expect(trailer.sprint).toBe(true);
+    });
+
+    it('keeps the balance player back in attack instead of crowding the ball carrier', () => {
+      // Ball carrier is already deep in the opponent's half; Defender stands near the carrier
+      // and should drop back into a balanced support spot rather than piling into the box.
+      const team = [
+        at(-18, 0, keeper),
+        at(12, -1, { homePosition: vec3(-11, 0, 0), role: PlayerRole.Defender }),
+        at(14, -4, { ...withBall, role: PlayerRole.Forward }),
+        at(13, 6, { role: PlayerRole.Midfielder }),
+      ];
+      const balance = decide(1, team, [at(16, 0)]);
+
+      expect(balance.move.x).toBeLessThan(-0.5);
+    });
+
+    it('keeps non-chasing defenders away from a ball scrum instead of swarming the ball', () => {
+      // Three teammates are bunched near midfield around the opponent ball carrier.
+      // Index 2 is closest and chases; the other two should peel away into sweeper and wide cover.
+      const team = [
+        at(-18, 0, keeper),
+        at(-1, 0, { homePosition: vec3(-11, 0, 0), role: PlayerRole.Defender }),
+        at(1, 0.5, { homePosition: vec3(-3, 0, -4), role: PlayerRole.Midfielder }),
+        at(0, 1.5, { homePosition: vec3(2, 0, 4), role: PlayerRole.Forward }),
+      ];
+      const opponents = [at(2, 0, withBall), at(2.5, 1), at(1, -2)];
+
+      const sweeper = decide(1, team, opponents);
+      const chaser = decide(2, team, opponents);
+      const cover = decide(3, team, opponents);
+
+      // Chaser sprints toward the ball carrier (+X).
+      expect(chaser.sprint).toBe(true);
+      expect(chaser.move.x).toBeGreaterThan(0.5);
+      // Sweeper drops back goal-side (-X) instead of joining the scrum.
+      expect(sweeper.move.x).toBeLessThan(-0.5);
+      // Third player peels away from the ball instead of crowding it.
+      expect(cover.move.x).toBeLessThan(0.2);
+      expect(Math.hypot(cover.move.x, cover.move.z)).toBeGreaterThan(0.5);
+    });
+
+    it('lets role discipline keep natural roles when teammates are close together', () => {
+      // Defender happens to be 1m ahead of Forward near midfield; with roleDiscipline > 0,
+      // Forward still takes the striker run and Defender stays as deeper support.
+      const team = [
+        at(-18, 0, keeper),
+        at(1, 0, { homePosition: vec3(-11, 0, 0), role: PlayerRole.Defender }),
+        at(-2, -5, { ...withBall, role: PlayerRole.Midfielder }),
+        at(0, 2, { homePosition: vec3(4, 0, 4), role: PlayerRole.Forward }),
+      ];
+      const defenderMove = decide(1, team, [at(16, 0)]);
+      const forwardMove = decide(3, team, [at(16, 0)]);
+
+      // Forward pushes strongly ahead (+X), while Defender drops behind the carrier (-X).
+      expect(forwardMove.move.x).toBeGreaterThan(0.5);
+      expect(defenderMove.move.x).toBeLessThan(0);
+    });
+
+    it('prefers not dragging a disciplined defender far upfield to press when a midfielder is nearly as close', () => {
+      const team = [
+        at(-18, 0, keeper),
+        at(4, 0, { homePosition: vec3(-11, 0, 0), role: PlayerRole.Defender }),
+        at(3.2, 0, { homePosition: vec3(0, 0, -4), role: PlayerRole.Midfielder }),
+        at(-2, 4, { homePosition: vec3(4, 0, 4), role: PlayerRole.Forward }),
+      ];
+      const opponents = [at(9, 0, withBall)];
+
+      const defender = decide(1, team, opponents);
+      const midfielder = decide(2, team, opponents);
+
+      // Midfielder presses (+X), while Defender drops goal-side (-X) instead of chasing high upfield.
+      expect(midfielder.sprint).toBe(true);
+      expect(midfielder.move.x).toBeGreaterThan(0.8);
+      expect(defender.move.x).toBeLessThan(-0.5);
     });
 
     it('assigns the deepest off-ball outfielder to cover goal-side in defense regardless of role', () => {

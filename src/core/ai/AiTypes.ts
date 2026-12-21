@@ -115,6 +115,10 @@ export interface AiTuning {
   readonly ballLeadTime: number;
   /** How much the team shifts up and down the pitch with the ball, 0 to 1. */
   readonly formationBallPull: number;
+  /** How strongly players stick to their natural role and home zone, 0 (free) to 1 (strict). */
+  readonly roleDiscipline: number;
+  /** Minimum distance off-ball teammates try to keep from the ball and each other, in meters. */
+  readonly teammateSpacing: number;
   /** How far ahead of the ball the attacking runner pushes when the team has the ball. */
   readonly attackPush: number;
   /** How wide off-ball teammates spread towards the flanks in attack, in meters. */
