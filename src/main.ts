@@ -54,7 +54,8 @@ async function start(): Promise<void> {
 
 start().catch((error: unknown) => {
   console.error(error);
-  loading.fail();
+  const detail = error instanceof Error ? error.message : String(error);
+  loading.fail(detail);
   const status = document.querySelector('#status');
-  if (status) status.textContent = 'Spelet kunde inte starta. Se konsolen för detaljer.';
+  if (status) status.textContent = `Spelet kunde inte starta: ${detail}`;
 });

@@ -40,8 +40,14 @@ export async function detectStartupGraphicsQuality(
   let isFallbackAdapter = false;
 
   if (backend === 'webgpu' && gpu) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const adapter = await gpu.requestAdapter();
+      const adapter = await Promise.race([
+        gpu.requestAdapter(),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), 1500);
+        }),
+      ]);
       if (adapter) {
         isFallbackAdapter = adapter.isFallbackAdapter === true;
         const info = adapter.info;
@@ -53,6 +59,10 @@ export async function detectStartupGraphicsQuality(
       }
     } catch {
       // Adapter probing blocked by privacy settings; continue with other signals.
+    } finally {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
     }
   } else if (backend === 'webgl') {
     gpuName = readWebGlRendererName(renderer);

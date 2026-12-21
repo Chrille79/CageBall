@@ -10,6 +10,7 @@ export class LoadingScreen {
   private readonly bar: HTMLElement | null;
   private readonly fill: HTMLElement | null;
   private readonly text: HTMLElement | null;
+  private failed = false;
 
   constructor(document: Document) {
     this.root = document.querySelector<HTMLElement>('#loading');
@@ -20,6 +21,9 @@ export class LoadingScreen {
 
   /** How much has loaded, from 0 to 1. */
   show(fraction: number): void {
+    if (this.failed) {
+      return;
+    }
     this.bar?.classList.remove('waiting');
     if (this.fill) {
       this.fill.style.width = `${Math.round(fraction * 100)}%`;
@@ -34,6 +38,9 @@ export class LoadingScreen {
 
   /** The game is running: fades the screen out and removes it. */
   finish(): void {
+    if (this.failed) {
+      return;
+    }
     const root = this.root;
     if (!root) {
       return;
@@ -43,10 +50,11 @@ export class LoadingScreen {
   }
 
   /** Something went wrong: says so instead of loading forever. */
-  fail(): void {
+  fail(detail?: string): void {
+    this.failed = true;
     this.bar?.classList.remove('waiting');
     if (this.text) {
-      this.text.textContent = loadingTexts.failed;
+      this.text.textContent = detail ? `${loadingTexts.failed} (${detail})` : loadingTexts.failed;
     }
   }
 }

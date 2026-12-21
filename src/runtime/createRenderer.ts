@@ -18,6 +18,28 @@ interface ProbedAdapter {
   };
 }
 
+const ADAPTER_PROBE_TIMEOUT_MS = 2000;
+
+async function requestAdapterWithTimeout(
+  gpu: { requestAdapter(): Promise<ProbedAdapter | null> },
+): Promise<ProbedAdapter | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      gpu.requestAdapter(),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), ADAPTER_PROBE_TIMEOUT_MS);
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
 async function prefersWebGLFallback(): Promise<boolean> {
   const userAgent = navigator.userAgent ?? '';
   // Skip WebGPU probing altogether on platforms known to expose broken WebGPU (e.g. Xbox Edge).
@@ -30,23 +52,57 @@ async function prefersWebGLFallback(): Promise<boolean> {
     return true;
   }
 
-  try {
-    const adapter = await gpu.requestAdapter();
-    if (!adapter) {
-      return true;
-    }
-    const info = adapter.info;
-    const adapterName = info
-      ? [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(' ')
-      : undefined;
-    return !shouldUseWebGpu({
-      userAgent,
-      hasAdapter: true,
-      isFallbackAdapter: adapter.isFallbackAdapter === true,
-      adapterName,
-    });
-  } catch {
+  const adapter = await requestAdapterWithTimeout(gpu);
+  if (!adapter) {
     return true;
+  }
+  const info = adapter.info;
+  const adapterName = info
+    ? [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(' ')
+    : undefined;
+  return !shouldUseWebGpu({
+    userAgent,
+    hasAdapter: true,
+    isFallbackAdapter: adapter.isFallbackAdapter === true,
+    adapterName,
+  });
+}
+
+/**
+ * Replaces a canvas in place with a fresh element so a failed context type (e.g. webgpu)
+ * never blocks acquiring a different context type (e.g. webgl2) on retry.
+ */
+function replaceCanvas(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const fresh = document.createElement('canvas');
+  fresh.id = canvas.id;
+  fresh.className = canvas.className;
+  canvas.replaceWith(fresh);
+  return fresh;
+}
+
+async function initRenderer(
+  canvas: HTMLCanvasElement,
+  options: { antialias: boolean; forceWebGL: boolean },
+): Promise<WebGPURenderer> {
+  const renderer = new WebGPURenderer({ canvas, ...options });
+  await renderer.init();
+  return renderer;
+}
+
+async function initWebGLWithFallback(canvas: HTMLCanvasElement): Promise<WebGPURenderer> {
+  try {
+    return await initRenderer(canvas, { antialias: true, forceWebGL: true });
+  } catch (firstError) {
+    console.warn('WebGL 2 with antialias failed, retrying without antialias.', firstError);
+    const fresh = replaceCanvas(canvas);
+    try {
+      return await initRenderer(fresh, { antialias: false, forceWebGL: true });
+    } catch (secondError) {
+      const msg = secondError instanceof Error ? secondError.message : String(secondError);
+      const probe = document.createElement('canvas');
+      const hasWebGL2 = Boolean(probe.getContext('webgl2'));
+      throw new Error(`WebGL 2 init failed (webgl2=${hasWebGL2}): ${msg}`);
+    }
   }
 }
 
@@ -63,16 +119,16 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
       ? false
       : await prefersWebGLFallback();
 
-  let renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL });
-  try {
-    await renderer.init();
-  } catch (error) {
-    if (forceWebGL) {
-      throw error;
+  let renderer: WebGPURenderer;
+  if (forceWebGL) {
+    renderer = await initWebGLWithFallback(canvas);
+  } else {
+    try {
+      renderer = await initRenderer(canvas, { antialias: true, forceWebGL: false });
+    } catch (error) {
+      console.warn('WebGPU initialization failed, retrying with WebGL 2.', error);
+      renderer = await initWebGLWithFallback(replaceCanvas(canvas));
     }
-    console.warn('WebGPU initialization failed, retrying with WebGL 2.', error);
-    renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL: true });
-    await renderer.init();
   }
 
   const backend: RendererBackend =
