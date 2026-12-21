@@ -37,6 +37,15 @@ export const matchSettings = defineSettings('match', 'Match', {
     default: 1,
     step: 1,
   },
+  countdownStep: {
+    label: 'Avsparksnedräkning',
+    description:
+      'Hur många sekunder varje siffra i 3–2–1-nedräkningen visas vid avspark. 0 = ingen nedräkning, spelet startar direkt.',
+    min: 0,
+    max: 1.5,
+    default: 0.65,
+    step: 0.05,
+  },
 });
 
 /** How the computer-steered players think. Starting values come from the Unity prototype. */

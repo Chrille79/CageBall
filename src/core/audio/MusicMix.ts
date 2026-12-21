@@ -38,6 +38,7 @@ export function musicMoodFor(phase: MatchPhase, paused = false): MusicMood {
     case MatchPhase.Playing:
       return 'match';
     case MatchPhase.Waiting:
+    case MatchPhase.Countdown:
       return 'lobby';
     case MatchPhase.Celebrating:
     case MatchPhase.Replay:

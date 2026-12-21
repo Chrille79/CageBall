@@ -17,6 +17,8 @@ export function opponentOf(team: Team): Team {
 export const MatchPhase = {
   /** Before the first kickoff, for example while people pick teams. */
   Waiting: 'waiting',
+  /** Brief 3-2-1 countdown before match start, second half or Golden Goal kickoff. */
+  Countdown: 'countdown',
   Playing: 'playing',
   /** From a goal until the next kickoff, or until its replay. */
   Celebrating: 'celebrating',
@@ -44,6 +46,8 @@ export interface MatchTimings {
   halfTimePause: number;
   /** When true, a level score after the second half goes to sudden-death Golden Goal overtime. */
   goldenGoal?: boolean;
+  /** Seconds per beat of the 3-2-1 kickoff countdown. Leave out or 0 for instant kickoff. */
+  countdownStep?: number;
 }
 
 /**
@@ -57,6 +61,12 @@ export class MatchFlow {
 
   /** Raised when a team scores. The value is the team that scored. */
   readonly goalScored = new Signal<Team>();
+
+  /** Raised when players should line up in formation before a 3-2-1 countdown starts. */
+  readonly lineupRequested = new Signal<void>();
+
+  /** Raised for each beat of the kickoff countdown: 3, 2, then 1. */
+  readonly countdownTick = new Signal<number>();
 
   /** Raised when everyone should line up and the ball go to the center spot. */
   readonly kickoff = new Signal<void>();
@@ -81,6 +91,8 @@ export class MatchFlow {
   private overtimeElapsed = 0;
   private inOvertime = false;
   private goldenGoalDecided = false;
+  private countdownBeatsLeft = 0;
+  private countdownTimer = 0;
   private pauseLeft = 0;
   private lastScorer: Team = Team.Home;
   private replayPending = false;
@@ -118,6 +130,11 @@ export class MatchFlow {
     return this.goldenGoalDecided;
   }
 
+  /** Current countdown number (3, 2 or 1) during `MatchPhase.Countdown`, otherwise 0. */
+  get countdownValue(): number {
+    return this.currentPhase === MatchPhase.Countdown ? this.countdownBeatsLeft : 0;
+  }
+
   /** True from a goal until the next kickoff. */
   get isCelebrating(): boolean {
     return this.currentPhase === MatchPhase.Celebrating;
@@ -148,6 +165,20 @@ export class MatchFlow {
       case MatchPhase.Replay:
         return;
 
+      case MatchPhase.Countdown:
+        this.countdownTimer -= deltaTime;
+        if (this.countdownTimer > 0) {
+          return;
+        }
+        this.countdownBeatsLeft--;
+        if (this.countdownBeatsLeft > 0) {
+          this.countdownTimer += this.countdownDuration();
+          this.countdownTick.emit(this.countdownBeatsLeft);
+        } else {
+          this.play();
+        }
+        return;
+
       case MatchPhase.Celebrating:
         this.pauseLeft -= deltaTime;
         if (this.pauseLeft > 0) {
@@ -174,7 +205,7 @@ export class MatchFlow {
       case MatchPhase.OvertimePause:
         this.pauseLeft -= deltaTime;
         if (this.pauseLeft <= 0) {
-          this.play();
+          this.beginPlay();
         }
         return;
     }
@@ -220,7 +251,7 @@ export class MatchFlow {
     }
   }
 
-  /** Starts a new match from 0–0 with a kickoff. */
+  /** Starts a new match from 0–0 with a kickoff (preceded by a 3-2-1 countdown when enabled). */
   restart(): void {
     this.score.reset();
     this.currentHalf = 1;
@@ -228,7 +259,7 @@ export class MatchFlow {
     this.overtimeElapsed = 0;
     this.inOvertime = false;
     this.goldenGoalDecided = false;
-    this.play();
+    this.beginPlay();
   }
 
   /** Ends the match without a final whistle and waits for a new one to start. */
@@ -239,6 +270,8 @@ export class MatchFlow {
     this.overtimeElapsed = 0;
     this.inOvertime = false;
     this.goldenGoalDecided = false;
+    this.countdownBeatsLeft = 0;
+    this.countdownTimer = 0;
     this.replayPending = false;
     this.currentPhase = MatchPhase.Waiting;
   }
@@ -262,7 +295,10 @@ export class MatchFlow {
   startKickoff(): void {
     if (this.currentPhase === MatchPhase.HalfTime) {
       this.startSecondHalf();
-    } else if (this.currentPhase === MatchPhase.OvertimePause) {
+    } else if (
+      this.currentPhase === MatchPhase.OvertimePause ||
+      this.currentPhase === MatchPhase.Countdown
+    ) {
       this.play();
     } else if (
       this.goldenGoalDecided &&
@@ -276,6 +312,7 @@ export class MatchFlow {
 
   private finishMatch(): void {
     this.replayPending = false;
+    this.countdownBeatsLeft = 0;
     this.currentPhase = MatchPhase.Finished;
     this.fullTime.emit(this.leader);
   }
@@ -283,11 +320,32 @@ export class MatchFlow {
   private startSecondHalf(): void {
     this.currentHalf = 2;
     this.playedInHalf = 0;
-    this.play();
+    this.beginPlay();
+  }
+
+  /** Starts a 3-2-1 countdown when configured, otherwise kicks off immediately. */
+  private beginPlay(): void {
+    const step = this.countdownDuration();
+    if (step <= 0) {
+      this.play();
+      return;
+    }
+    this.replayPending = false;
+    this.currentPhase = MatchPhase.Countdown;
+    this.countdownBeatsLeft = 3;
+    this.countdownTimer = step;
+    this.lineupRequested.emit();
+    this.countdownTick.emit(3);
+  }
+
+  private countdownDuration(): number {
+    return Math.max(0, this.timings.countdownStep ?? 0);
   }
 
   private play(): void {
     this.replayPending = false;
+    this.countdownBeatsLeft = 0;
+    this.countdownTimer = 0;
     this.currentPhase = MatchPhase.Playing;
     this.kickoff.emit();
   }

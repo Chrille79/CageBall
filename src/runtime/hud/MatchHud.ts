@@ -17,6 +17,9 @@ import './matchHud.css';
 /** How long the text for a save stays on the screen, in seconds. */
 const SAVE_TEXT_TIME = 1;
 
+/** How long "KÖR!" stays visible after a 3-2-1 kickoff countdown, in seconds. */
+const COUNTDOWN_GO_TIME = 0.6;
+
 
 /**
  * What is drawn on top of the game: the score, the clock, the big texts for goal, half time
@@ -46,6 +49,7 @@ export class MatchHud {
   private shownClock = '';
   /** When a short text like the save should go away again, in seconds since the game started. */
   private hideBannerAt = Infinity;
+  private countdownActive = false;
   private now = 0;
   private readonly point = new Vector3();
 
@@ -171,13 +175,30 @@ export class MatchHud {
       this.showBanner(matchTexts.goldenGoal, matchTexts.goldenGoalHint, '#ffd27a'),
     );
     match.flow.fullTime.subscribe((winner) => {
+      this.countdownActive = false;
       this.banner.hidden = true;
       this.showFullTimeSummary(winner);
     });
+    match.flow.lineupRequested.subscribe(() => {
+      this.showScore();
+      this.summary.hidden = true;
+    });
+    match.flow.countdownTick.subscribe((value) => {
+      this.countdownActive = true;
+      this.summary.hidden = true;
+      const color = value === 1 ? '#ff8a1f' : '#ffd27a';
+      this.showBanner(String(value), '', color, true);
+    });
     match.flow.kickoff.subscribe(() => {
       this.showScore();
-      this.banner.hidden = true;
       this.summary.hidden = true;
+      if (this.countdownActive) {
+        this.countdownActive = false;
+        this.showBanner(matchTexts.countdownGo, '', '#19d9cc', true);
+        this.hideBannerAt = this.now + COUNTDOWN_GO_TIME;
+      } else {
+        this.banner.hidden = true;
+      }
     });
   }
 
@@ -268,12 +289,18 @@ export class MatchHud {
     return { x: this.point.x * 0.5 + 0.5, y: this.point.y * 0.5 + 0.5, behind };
   }
 
-  private showBanner(title: string, line: string, color: string): void {
+  private showBanner(title: string, line: string, color: string, pop = false): void {
     this.bannerTitle.textContent = title;
     this.bannerTitle.style.color = color;
     this.bannerLine.textContent = line;
     this.banner.hidden = false;
     this.hideBannerAt = Infinity;
+    this.bannerTitle.classList.remove('match-hud__banner-title--pop');
+    if (pop) {
+      // Force reflow so every beat of 3-2-1-KÖR! replays the pop-in animation cleanly.
+      void this.bannerTitle.offsetWidth;
+      this.bannerTitle.classList.add('match-hud__banner-title--pop');
+    }
   }
 
   private showFullTimeSummary(winner: Team | undefined): void {

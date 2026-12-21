@@ -127,6 +127,7 @@ export class Match implements AiMatchView {
         }
       }
     });
+    this.flow.lineupRequested.subscribe(() => this.lineUp());
     this.flow.kickoff.subscribe(() => this.lineUp());
 
     settings.changed.subscribe((change) => {
@@ -228,6 +229,7 @@ export class Match implements AiMatchView {
       halfLength: (this.rules.matchLength * 60) / 2,
       halfTimePause: this.rules.halfTimePause,
       goldenGoal: this.rules.goldenGoal >= 0.5,
+      countdownStep: this.rules.countdownStep,
     };
   }
 

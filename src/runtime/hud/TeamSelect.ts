@@ -1,5 +1,10 @@
 import type { Rgb } from '../../content/palette';
 import { lobbyTexts } from '../../content/texts';
+import {
+  AI_DIFFICULTIES,
+  stepAiDifficulty,
+  type AiDifficulty,
+} from '../../core/ai/AiDifficulty';
 import { TeamLobby } from '../../core/match/TeamLobby';
 import { Team } from '../../core/Team';
 import { GamepadButton } from '../input/ButtonInput';
@@ -18,7 +23,20 @@ const KEYS = {
   leave: ['KeyK', 'Escape'],
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
+  difficultyPrev: ['KeyQ'],
+  difficultyNext: ['KeyE'],
 } as const;
+
+const DIFFICULTY_LABELS: Readonly<Record<AiDifficulty, string>> = {
+  easy: lobbyTexts.difficultyEasy,
+  medium: lobbyTexts.difficultyMedium,
+  hard: lobbyTexts.difficultyHard,
+};
+
+export interface DifficultyControl {
+  readonly get: () => AiDifficulty | undefined;
+  readonly pick: (level: AiDifficulty) => void;
+}
 
 const cssColor = (rgb: Rgb): string =>
   `rgb(${rgb.map((part) => Math.round(Math.min(1, part) * 255)).join(' ')})`;
@@ -41,6 +59,8 @@ export class TeamSelect {
   private readonly columns: Record<'home' | 'middle' | 'away', HTMLElement>;
   private readonly status: HTMLElement;
   private readonly startButton: HTMLButtonElement;
+  private readonly difficultyButtons = new Map<AiDifficulty, HTMLButtonElement>();
+  private readonly difficulty: DifficultyControl | undefined;
   /** What every gamepad held last frame, so that a held button or stick counts only once. */
   private readonly padHeld = new Map<number, Set<string>>();
   private lastPointerType = 'mouse';
@@ -52,7 +72,9 @@ export class TeamSelect {
     match: Match,
     maxPeople: number,
     onStart?: () => void,
+    difficulty?: DifficultyControl,
   ) {
+    this.difficulty = difficulty;
     const outfield = Math.max(1, match.playersOf(Team.Home).length - 1);
     this.lobby = new TeamLobby(maxPeople, outfield);
 
@@ -105,11 +127,17 @@ export class TeamSelect {
     help.className = 'team-select__help';
     help.textContent = `${lobbyTexts.howToJoin}\n${lobbyTexts.howToPick}\n${lobbyTexts.howToStart}`;
 
-    this.root.append(title, row, this.startButton, this.status, help);
+    const children: HTMLElement[] = [title, row];
+    if (difficulty) {
+      children.push(this.buildDifficultyBar(difficulty));
+    }
+    children.push(this.startButton, this.status, help);
+    this.root.append(...children);
     overlay.append(this.root);
 
     this.lobby.changed.subscribe(() => this.draw());
     this.draw();
+    this.refreshDifficulty();
 
     target.addEventListener('keydown', (event) => {
       if (!this.isOpen || event.repeat || event.ctrlKey || event.altKey || event.metaKey) {
@@ -125,6 +153,10 @@ export class TeamSelect {
         this.lobby.move(KEYBOARD, -1);
       } else if (pressed(KEYS.right)) {
         this.lobby.move(KEYBOARD, 1);
+      } else if (this.difficulty && pressed(KEYS.difficultyPrev)) {
+        this.difficulty.pick(stepAiDifficulty(this.difficulty.get(), -1));
+      } else if (this.difficulty && pressed(KEYS.difficultyNext)) {
+        this.difficulty.pick(stepAiDifficulty(this.difficulty.get(), 1));
       } else {
         return;
       }
@@ -139,8 +171,21 @@ export class TeamSelect {
   show(): void {
     this.isOpen = true;
     this.root.hidden = false;
+    this.refreshDifficulty();
     // Buttons that are held when the screen opens should not count as new presses.
     this.readGamepads(false);
+  }
+
+  /** Syncs the highlighted AI difficulty button with the current AI settings. */
+  refreshDifficulty(): void {
+    if (!this.difficulty) {
+      return;
+    }
+    const active = this.difficulty.get();
+    for (const [level, button] of this.difficultyButtons) {
+      button.classList.toggle('team-select__diff-btn--active', level === active);
+      button.setAttribute('aria-pressed', level === active ? 'true' : 'false');
+    }
   }
 
   hide(): void {
@@ -176,6 +221,8 @@ export class TeamSelect {
       if (down(GamepadButton.B)) now.add('leave');
       if (stick < -STICK_STEP || down(DPAD_LEFT)) now.add('left');
       if (stick > STICK_STEP || down(DPAD_RIGHT)) now.add('right');
+      if (down(GamepadButton.LeftBumper)) now.add('diffPrev');
+      if (down(GamepadButton.RightBumper)) now.add('diffNext');
       this.padHeld.set(pad.index, now);
       if (!act) {
         continue;
@@ -187,6 +234,12 @@ export class TeamSelect {
       if (went('leave')) this.lobby.leave(device);
       if (went('left')) this.lobby.move(device, -1);
       if (went('right')) this.lobby.move(device, 1);
+      if (this.difficulty && went('diffPrev')) {
+        this.difficulty.pick(stepAiDifficulty(this.difficulty.get(), -1));
+      }
+      if (this.difficulty && went('diffNext')) {
+        this.difficulty.pick(stepAiDifficulty(this.difficulty.get(), 1));
+      }
     }
 
     // A gamepad that was unplugged leaves the lobby.
@@ -196,6 +249,31 @@ export class TeamSelect {
         this.lobby.leave(seat.device);
       }
     }
+  }
+
+  private buildDifficultyBar(control: DifficultyControl): HTMLElement {
+    const bar = document.createElement('div');
+    bar.className = 'team-select__difficulty';
+    const label = document.createElement('span');
+    label.className = 'team-select__diff-label';
+    label.textContent = `${lobbyTexts.difficultyLabel}:`;
+    bar.append(label);
+
+    for (const level of AI_DIFFICULTIES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'team-select__diff-btn';
+      btn.textContent = DIFFICULTY_LABELS[level];
+      btn.addEventListener('click', () => control.pick(level));
+      this.difficultyButtons.set(level, btn);
+      bar.append(btn);
+    }
+
+    const hint = document.createElement('span');
+    hint.className = 'team-select__diff-hint';
+    hint.textContent = lobbyTexts.difficultyHint;
+    bar.append(hint);
+    return bar;
   }
 
   private togglePointerTeam(team: Team, device: InputDevice): void {

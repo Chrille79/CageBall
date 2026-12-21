@@ -350,4 +350,57 @@ describe('MatchFlow', () => {
       expect(winners).toEqual([Team.Home]);
     });
   });
+
+  describe('kickoff countdown', () => {
+    it('counts down 3-2-1 before kicking off and freezes play until KÖR', () => {
+      const flow = new MatchFlow({
+        kickoffDelay: 1,
+        halfLength: 30,
+        halfTimePause: 2,
+        countdownStep: 0.6,
+      });
+      const ticks: number[] = [];
+      let lineups = 0;
+      let kickoffs = 0;
+      flow.lineupRequested.subscribe(() => lineups++);
+      flow.countdownTick.subscribe((value) => ticks.push(value));
+      flow.kickoff.subscribe(() => kickoffs++);
+
+      flow.restart();
+      expect(flow.phase).toBe(MatchPhase.Countdown);
+      expect(flow.isRunning).toBe(false);
+      expect(flow.countdownValue).toBe(3);
+      expect(lineups).toBe(1);
+      expect(ticks).toEqual([3]);
+      expect(kickoffs).toBe(0);
+
+      flow.step(0.6, GoalSide.East);
+      expect(flow.countdownValue).toBe(2);
+      expect(flow.score.home).toBe(0);
+
+      flow.step(0.6, GoalSide.None);
+      expect(flow.countdownValue).toBe(1);
+
+      flow.step(0.6, GoalSide.None);
+      expect(flow.phase).toBe(MatchPhase.Playing);
+      expect(flow.countdownValue).toBe(0);
+      expect(ticks).toEqual([3, 2, 1]);
+      expect(kickoffs).toBe(1);
+    });
+
+    it('lets startKickoff skip the countdown immediately', () => {
+      const flow = new MatchFlow({
+        kickoffDelay: 1,
+        halfLength: 30,
+        halfTimePause: 2,
+        countdownStep: 0.6,
+      });
+      flow.restart();
+      expect(flow.phase).toBe(MatchPhase.Countdown);
+
+      flow.startKickoff();
+      expect(flow.phase).toBe(MatchPhase.Playing);
+      expect(flow.countdownValue).toBe(0);
+    });
+  });
 });

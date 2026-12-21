@@ -2,6 +2,8 @@
 export const matchTexts = {
   /** Shown in the middle of the screen after a goal. */
   goal: 'MÅL!',
+  /** Shown briefly when the 3-2-1 kickoff countdown finishes. */
+  countdownGo: 'KÖR!',
   /** Shown for a moment when a goalkeeper stops a shot. */
   save: 'RÄDDNING!',
   halfTime: 'HALVTID',
@@ -54,6 +56,12 @@ export const lobbyTexts = {
   howToStart: 'Starta matchen: knappen nedan, Enter, R eller Y på handkontroll',
   nobodyYet: 'Ingen har gått med än. Starta för en match där datorn spelar mot sig själv',
   pickFirst: 'Alla måste välja lag innan matchen kan starta',
+  difficultyLabel: 'Datorns nivå',
+  difficultyEasy: 'Lätt',
+  difficultyMedium: 'Lagom',
+  difficultyHard: 'Svår',
+  difficultyCustom: 'Anpassad',
+  difficultyHint: 'LB/RB eller Q/E',
 } as const;
 
 /** Labels on the touch controls shown on phones and tablets. */

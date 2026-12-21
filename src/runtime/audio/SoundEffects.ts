@@ -129,6 +129,7 @@ export class SoundEffects {
 
     const flow = match.flow;
     flow.goalScored.subscribe(() => this.play('goal'));
+    flow.countdownTick.subscribe(() => this.play('whistlePip', 0.45));
     flow.kickoff.subscribe(() => this.play('whistleShort'));
     flow.halfTime.subscribe(() => this.play('whistleLong'));
     flow.overtimeStarted.subscribe(() => this.play('whistleLong'));

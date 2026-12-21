@@ -2,6 +2,7 @@ import { Scene } from 'three/webgpu';
 import { allSettings } from '../content/settings';
 import { fixture } from '../content/teams';
 import { arenaSettings } from '../content/settings/arena';
+import { aiSettings } from '../content/settings/match';
 import {
   arenaLookSettings,
   energyFieldSettings,
@@ -9,6 +10,11 @@ import {
   graphicsSettings,
   pictureSettings,
 } from '../content/settings/look';
+import {
+  AI_DIFFICULTY_PRESETS,
+  matchAiDifficulty,
+  type AiDifficulty,
+} from '../core/ai/AiDifficulty';
 import type { LoadProgress } from '../core/loading/LoadProgress';
 import {
   GRAPHICS_PRESETS,
@@ -69,6 +75,9 @@ const MAX_PEOPLE = 4;
 /** Saved quick graphics preset ('low' | 'medium' | 'high'), separate from manual tuning saves. */
 const GRAPHICS_STORAGE_KEY = 'cageball.graphics';
 
+/** Saved AI difficulty preset ('easy' | 'medium' | 'hard'). */
+const DIFFICULTY_STORAGE_KEY = 'cageball.difficulty';
+
 export interface GameHandle {
   readonly backend: RendererBackend;
   readonly settings: SettingsStore;
@@ -120,7 +129,7 @@ export async function startGame(
   ]);
   renderer.shadowMap.enabled = true;
 
-  const detectedQuality = await detectStartupGraphicsQuality(backend);
+  const detectedQuality = await detectStartupGraphicsQuality(backend, renderer);
   const applyGraphicsPreset = (quality: GraphicsQuality, persist: boolean): void => {
     const profile = GRAPHICS_PRESETS[quality];
     for (const [key, value] of Object.entries(profile)) {
@@ -150,6 +159,32 @@ export async function startGame(
     applyGraphicsPreset(savedPreset ?? detectedQuality, false);
   }
   const graphics = settings.values(graphicsSettings);
+
+  const applyAiDifficulty = (level: AiDifficulty, persist: boolean): void => {
+    const profile = AI_DIFFICULTY_PRESETS[level];
+    for (const [key, value] of Object.entries(profile)) {
+      settings.set(aiSettings.id, key, value);
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(DIFFICULTY_STORAGE_KEY, level);
+      } catch {
+        // Ignore storage restrictions.
+      }
+    }
+  };
+  const hasManualAi = Object.hasOwn(settings.overrides(), aiSettings.id);
+  if (!hasManualAi) {
+    try {
+      const savedDiff = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
+      if (savedDiff === 'easy' || savedDiff === 'medium' || savedDiff === 'hard') {
+        applyAiDifficulty(savedDiff, false);
+      }
+    } catch {
+      // Ignore storage restrictions.
+    }
+  }
+  const aiValues = settings.values(aiSettings);
 
   const scene = new Scene();
   const fieldEffects = new EnergyFieldEffects(settings);
@@ -269,7 +304,18 @@ export async function startGame(
 
   const hud = new MatchHud(overlay, settings, match, camera.camera, openTeamSelect);
   const keyHints = new KeyHints(overlay);
-  const teamSelect = new TeamSelect(overlay, window, match, MAX_PEOPLE, startMatch);
+  const teamSelect = new TeamSelect(overlay, window, match, MAX_PEOPLE, startMatch, {
+    get: () => matchAiDifficulty(aiValues),
+    pick: (level) => {
+      applyAiDifficulty(level, true);
+      teamSelect.refreshDifficulty();
+    },
+  });
+  settings.changed.subscribe((change) => {
+    if (change.groupId === aiSettings.id) {
+      teamSelect.refreshDifficulty();
+    }
+  });
   const panel = new SettingsPanel(overlay, settings, storage, {
     detected: detectedQuality,
     backendLabel: backend === 'webgpu' ? 'WebGPU' : 'WebGL',

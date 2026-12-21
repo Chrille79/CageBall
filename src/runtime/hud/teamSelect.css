@@ -97,6 +97,52 @@
   font-size: 3.4vh;
 }
 
+.team-select__difficulty {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #2c3d61;
+  background: rgb(8 12 24 / 0.8);
+  font: 600 14px/1.2 system-ui, sans-serif;
+}
+
+.team-select__diff-label {
+  color: #b7c8e6;
+}
+
+.team-select__diff-btn {
+  padding: 6px 14px;
+  border: 1px solid #2c3d61;
+  border-radius: 999px;
+  background: rgb(16 24 46 / 0.85);
+  color: #dbe6f7;
+  font: 700 14px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.team-select__diff-btn:hover {
+  border-color: rgb(255 255 255 / 0.45);
+}
+
+.team-select__diff-btn--active {
+  border-color: #19d9cc;
+  background: rgb(25 217 204 / 0.24);
+  color: #fff;
+  box-shadow: 0 0 12px rgb(25 217 204 / 0.28);
+}
+
+.team-select__diff-hint {
+  color: #7f93b8;
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .team-select__start {
   padding: 1.4vh 4.2vh;
   border: 2px solid rgb(25 217 204 / 0.85);
@@ -151,7 +197,8 @@
   .team-select__status {
     font-size: clamp(13px, 2.4vh, 18px);
   }
-  .team-select__help {
+  .team-select__help,
+  .team-select__diff-hint {
     display: none;
   }
 }
