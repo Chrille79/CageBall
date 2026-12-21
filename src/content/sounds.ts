@@ -49,3 +49,28 @@ export type SoundName = keyof typeof soundFiles;
 
 /** Background music tracks played in rotation during the match and lobby, loaded lazily. */
 export const musicFiles: readonly string[] = ['./sounds/music.m4a', './sounds/music-2.m4a'];
+
+/** Stadium crowd ambience and reactions, loaded lazily after the first player gesture. */
+export const crowdFiles = {
+  /** Seamless continuous stadium crowd murmur & distant singing. */
+  ambience: './sounds/crowd-ambience.mp3',
+  /** Massive stadium roar layered on goals. */
+  goal: './sounds/crowd-goal.mp3',
+  /** Wide stadium applause for half-time, overtime intro and full-time. */
+  applause: './sounds/crowd-applause.mp3',
+  /** Short crowd cheer and clapping for saves and bicycle kicks. */
+  save: './sounds/crowd-save.mp3',
+  /** Short stadium crowd "OOOOH!" variations when a player gets tackled down. */
+  tackles: [
+    './sounds/crowd-tackle-1.mp3',
+    './sounds/crowd-tackle-2.mp3',
+    './sounds/crowd-tackle-3.mp3',
+  ],
+  /** Spontaneous rhythmic chants triggered periodically during live play. */
+  chants: [
+    './sounds/crowd-chant-1.mp3',
+    './sounds/crowd-chant-2.mp3',
+    './sounds/crowd-chant-3.mp3',
+    './sounds/crowd-chant-4.mp3',
+  ],
+} as const;

@@ -96,6 +96,54 @@ export const musicSettings = defineSettings('music', 'Musik', {
   },
 });
 
+/** Stadium crowd ambience, goal roars, applause and spontaneous chants. */
+export const crowdSettings = defineSettings('crowd', 'Publik', {
+  ambienceVolume: {
+    label: 'Publiksus',
+    description:
+      'Hur högt det ständiga publiksuset från läktarna låter under matchen. 0 = helt av, 1 = full volym.',
+    min: 0,
+    max: 1,
+    default: 0.35,
+    step: 0.05,
+  },
+  reactionsVolume: {
+    label: 'Publikreaktioner',
+    description:
+      'Hur högt målvrål, applåder och ramsor från läktarna låter. 0 = helt av, 1 = full volym.',
+    min: 0,
+    max: 1,
+    default: 0.75,
+    step: 0.05,
+  },
+  chants: {
+    label: 'Läktarramsor',
+    description:
+      'Hur ofta publiken drar igång spontana ramsor under matchen. 0 = aldrig, 1 = ofta.',
+    min: 0,
+    max: 1,
+    default: 0.6,
+    step: 0.05,
+  },
+  lobbyVolume: {
+    label: 'Sus i lagvalet',
+    description:
+      'Hur starkt arenan hörs medan man väljer lag, jämfört med under matchen. 0 = tyst, 1 = lika högt som i matchen.',
+    min: 0,
+    max: 1,
+    default: 0.3,
+    step: 0.05,
+  },
+  fadeTime: {
+    label: 'Mjuk övergång',
+    description: 'Hur många sekunder det tar för publiksuset att tonas upp och ner mellan lägen.',
+    min: 0.1,
+    max: 3,
+    default: 0.8,
+    step: 0.05,
+  },
+});
+
 /** How loud each sound is. */
 export const soundVolumeSettings = defineSettings('soundVolume', 'Ljud – volym', {
   shot: volume('Skott', 'ett skott'),

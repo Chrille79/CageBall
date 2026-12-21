@@ -28,6 +28,7 @@ import {
   playerSettings,
 } from './player';
 import {
+  crowdSettings,
   musicSettings,
   soundPitchSettings,
   soundSettings,
@@ -66,6 +67,7 @@ export const allSettings: readonly SettingsGroupDef[] = [
   pointerSettings,
   soundSettings,
   musicSettings,
+  crowdSettings,
   soundVolumeSettings,
   soundPitchSettings,
 ];

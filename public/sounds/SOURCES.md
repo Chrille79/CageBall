@@ -30,5 +30,16 @@ Every file here was cut from a longer download with `tools/cut-sound.py`.
 | goal-3.wav | jonathanslattermusic-football-commentator-with-fx-oh-what-a-sweet-strike-546900.mp3 | `--start 0 --length 4.0 --fade 0.4` |
 | music.m4a | Google Flow (AI-genererad bakgrundsmusik) | Originalfil (lazy-laddad spellista) |
 | music-2.m4a | Google Flow (AI-genererad bakgrundsmusik, spår 2) | Originalfil (lazy-laddad spellista) |
+| crowd-ambience.mp3 | Arenapublik – kontinuerligt publiksus & sång | 13,8 s sömlös crossfade-loop (2,5 s equal-power), -2,5 dB |
+| crowd-goal.mp3 | Arenapublik – målvrål ("YEEAAAH!") | 8,2 s från attack, 1,6 s uttoning, -1,0 dB |
+| crowd-applause.mp3 | Arenapublik – stora applåder (halvtid & slutsignal) | 7,5 s, 0,25 s intoning / 1,5 s uttoning, -1,5 dB |
+| crowd-save.mp3 | Arenapublik – jubel & applåder vid räddning/cykelspark | 3,8 s från attack, 0,9 s uttoning, -1,5 dB |
+| crowd-tackle-1.mp3 | Arenapublik – kort "OOOOH!" vid tackling (variant 1) | 1,35 s från topp, mjuk in-/uttoning, -1,5 dB |
+| crowd-tackle-2.mp3 | Arenapublik – djupare "OOOH..." vid tackling (variant 2) | 1,50 s, 0,92x tonhöjd, varm EQ & speglad stereo, -1,8 dB |
+| crowd-tackle-3.mp3 | Arenapublik – snabbare "OOH!" vid tackling (variant 3) | 1,20 s, 1,10x tonhöjd & ljusare EQ, -1,5 dB |
+| crowd-chant-1.mp3 | Arenapublik – läktarramsa 1 | 8,6 s, 0,6 s intoning / 1,2 s uttoning, -2,0 dB |
+| crowd-chant-2.mp3 | Arenapublik – läktarramsa 2 ("Hey! Hey! Hey!") | 6,8 s, 0,45 s intoning / 1,0 s uttoning, -2,0 dB |
+| crowd-chant-3.mp3 | Arenapublik – läktarramsa 3 (intensiv klappramsa) | 5,9 s, 0,4 s intoning / 0,9 s uttoning, -2,0 dB |
+| crowd-chant-4.mp3 | Arenapublik – läktarramsa 4 (sång & publiksvall) | 10,0 s, 0,6 s intoning / 1,3 s uttoning, -2,0 dB |
 
 The bounce recording has sound on the right channel only; the tool mixes it so it is heard in both ears.
