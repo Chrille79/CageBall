@@ -108,6 +108,14 @@ export const characterAnimations = {
     diveLeft: './characters/animations/dive-left.fbx',
     /** The goalkeeper throws themselves to their own right. */
     diveRight: './characters/animations/dive-right.fbx',
+    /** Goal-scorer celebration dances. One is picked at random when someone scores. */
+    celebrateBreakdance: './characters/animations/celebrate-breakdance.fbx',
+    celebrateSnake: './characters/animations/celebrate-snake.fbx',
+    celebrateGangnam: './characters/animations/celebrate-gangnam.fbx',
+    celebrateMacarena: './characters/animations/celebrate-macarena.fbx',
+    /** Teammate victory poses played while the goal scorer dances. */
+    victory1: './characters/animations/victory-1.fbx',
+    victory2: './characters/animations/victory-2.fbx',
   },
 
   /**

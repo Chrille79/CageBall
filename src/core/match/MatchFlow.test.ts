@@ -403,4 +403,76 @@ describe('MatchFlow', () => {
       expect(flow.countdownValue).toBe(0);
     });
   });
+
+  describe('celebration length and skip', () => {
+    it('extends celebration so long dance clips finish before replay starts', () => {
+      const flow = new MatchFlow({
+        kickoffDelay: 2,
+        replayDelay: 2,
+        halfLength: 60,
+        halfTimePause: 2,
+      });
+      const replays: Team[] = [];
+      flow.replayStarted.subscribe((team) => replays.push(team));
+
+      flow.restart();
+      flow.step(0.1, GoalSide.East);
+      expect(flow.phase).toBe(MatchPhase.Celebrating);
+
+      flow.extendCelebration(8.5);
+      flow.step(5, GoalSide.None);
+      expect(flow.phase).toBe(MatchPhase.Celebrating);
+      expect(replays).toEqual([]);
+
+      flow.step(3.6, GoalSide.None);
+      expect(flow.phase).toBe(MatchPhase.Replay);
+      expect(replays).toEqual([Team.Home]);
+    });
+
+    it('lets skipCelebration jump straight to replay', () => {
+      const flow = new MatchFlow({
+        kickoffDelay: 2,
+        replayDelay: 2,
+        halfLength: 60,
+        halfTimePause: 2,
+      });
+      const replays: Team[] = [];
+      flow.replayStarted.subscribe((team) => replays.push(team));
+
+      flow.restart();
+      flow.step(0.1, GoalSide.West);
+      flow.extendCelebration(12);
+      expect(flow.phase).toBe(MatchPhase.Celebrating);
+
+      flow.skipCelebration();
+      expect(flow.phase).toBe(MatchPhase.Replay);
+      expect(replays).toEqual([Team.Away]);
+    });
+
+    it('lets debug jumpToHalfEnd trigger Golden Goal and triggerFullTime end the match', () => {
+      const flow = new MatchFlow({
+        kickoffDelay: 2,
+        halfLength: 60,
+        halfTimePause: 1,
+        goldenGoal: true,
+      });
+      let overtime = 0;
+      let finished = 0;
+      flow.overtimeStarted.subscribe(() => overtime++);
+      flow.fullTime.subscribe(() => finished++);
+
+      flow.jumpToHalfEnd(2, 1, true);
+      expect(flow.phase).toBe(MatchPhase.Playing);
+      expect(flow.score.home).toBe(1);
+      expect(flow.score.away).toBe(1);
+
+      flow.step(1.1, GoalSide.None);
+      expect(flow.phase).toBe(MatchPhase.OvertimePause);
+      expect(overtime).toBe(1);
+
+      flow.triggerFullTime();
+      expect(flow.phase).toBe(MatchPhase.Finished);
+      expect(finished).toBe(1);
+    });
+  });
 });

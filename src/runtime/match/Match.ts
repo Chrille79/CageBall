@@ -6,9 +6,12 @@ import { replaySettings } from '../../content/settings/replay';
 import { aiSeed, fixture, type TeamDef } from '../../content/teams';
 import type { ArenaDimensions } from '../../core/arena/ArenaDimensions';
 import { goalAt } from '../../core/arena/ArenaLayout';
+import { PlayerRole } from '../../core/ai/AiTypes';
+import { celebrationFacingYaw } from '../../core/camera/CelebrationCamera';
 import { formationPosition } from '../../core/match/Formation';
 import { attackDirectionOf, MatchFlow, opponentOf, type MatchTimings } from '../../core/match/MatchFlow';
 import { MatchStats } from '../../core/match/MatchStats';
+import { yawOf } from '../../core/players/PlayerMotion';
 import { PlayerState } from '../../core/players/PlayerState';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { Signal } from '../../core/Signal';
@@ -19,7 +22,7 @@ import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { AiController, type AiMatchView } from '../players/AiController';
 import type { CharacterAssets } from '../players/CharacterAssets';
 import { Player } from '../players/Player';
-import { PlayerCharacter } from '../players/PlayerCharacter';
+import { PlayerCharacter, type CelebrateDance } from '../players/PlayerCharacter';
 
 /**
  * Puts both teams on the pitch from their formations. Every player gets a computer brain,
@@ -55,7 +58,12 @@ export class Match implements AiMatchView {
   private readonly computers = new Map<Player, AiController>();
   private readonly steered = new Set<Player>();
   private readonly playerIds = new Map<Player, string>();
+  private readonly playersById = new Map<string, Player>();
   private lastScorer: string | undefined;
+  private lastScorerPlayerRef: Player | undefined;
+  private lastCelebrationYaw = 0;
+  private lastCelebrationDuration = 3.2;
+  private pendingDance: CelebrateDance | undefined;
   private dimensions: ArenaDimensions;
 
   constructor(
@@ -80,6 +88,7 @@ export class Match implements AiMatchView {
         const id = `${team}:${index}`;
         const displayName = slot.character.charAt(0).toUpperCase() + slot.character.slice(1);
         this.playerIds.set(player, id);
+        this.playersById.set(id, player);
         this.stats.registerPlayer(id, displayName, team);
 
         player.root.name = `${def.name} ${index + 1} ${slot.role}`;
@@ -119,12 +128,48 @@ export class Match implements AiMatchView {
 
     this.flow.goalScored.subscribe((scorer) => {
       this.lastScorer = this.stats.recordGoal(scorer);
+      const credited = this.stats.lastGoalScorerId
+        ? this.playersById.get(this.stats.lastGoalScorerId)
+        : undefined;
+      const scorerPlayer = credited ?? this.closestFieldPlayer(scorer);
+      this.lastScorerPlayerRef = scorerPlayer;
+
       // The net swallows most of the ball's speed, so a goal stays in the goal.
       this.ball.slowDown(this.ballFeel.netSpeedKept);
+
+      const heroYaw = scorerPlayer
+        ? celebrationFacingYaw(scorerPlayer.position, {
+            pitchLength: this.pitchLength,
+            pitchWidth: this.pitchWidth,
+          })
+        : 0;
+      this.lastCelebrationYaw = heroYaw;
+      scorerPlayer?.setCelebrationFacing(heroYaw);
+
+      const forcedDance = this.pendingDance;
+      this.pendingDance = undefined;
+      let danceDuration = 0;
       for (const figure of this.figures) {
         if (figure.player.team !== scorer) {
           figure.showGoalConceded();
+        } else if (figure.player === scorerPlayer) {
+          danceDuration = figure.showGoalScored(forcedDance);
+        } else {
+          figure.showTeamGoal();
+          if (scorerPlayer) {
+            const dx = scorerPlayer.position.x - figure.player.position.x;
+            const dz = scorerPlayer.position.z - figure.player.position.z;
+            if (dx * dx + dz * dz > 0.04) {
+              figure.player.setCelebrationFacing(yawOf({ x: dx, y: 0, z: dz }));
+            }
+          }
         }
+      }
+      const needed = danceDuration > 0 ? danceDuration + 0.15 : 0;
+      const baseDelay = this.replay.enabled >= 1 ? this.replay.delay : this.rules.kickoffDelay;
+      this.lastCelebrationDuration = Math.max(baseDelay, needed);
+      if (needed > 0) {
+        this.flow.extendCelebration(needed);
       }
     });
     this.flow.lineupRequested.subscribe(() => this.lineUp());
@@ -142,6 +187,26 @@ export class Match implements AiMatchView {
   /** False before the match, at half time and after the final whistle. Everyone then stands still. */
   get inPlay(): boolean {
     return this.flow.isRunning;
+  }
+
+  /** True right after a goal while the scorer dances and teammates celebrate. */
+  get isCelebrating(): boolean {
+    return this.flow.isCelebrating;
+  }
+
+  /** The player credited with the latest goal (or closest teammate on own goals). */
+  get lastScorerPlayer(): Player | undefined {
+    return this.lastScorerPlayerRef;
+  }
+
+  /** Facing yaw (in degrees) chosen for the goal scorer's celebration dance. */
+  get celebrationYaw(): number {
+    return this.lastCelebrationYaw;
+  }
+
+  /** Total game-time duration (in seconds) of the active goal celebration animation. */
+  get celebrationDuration(): number {
+    return this.lastCelebrationDuration;
   }
 
   get pitchLength(): number {
@@ -191,10 +256,75 @@ export class Match implements AiMatchView {
     return this.lastScorer;
   }
 
+  /**
+   * Debug scenario: launches the ball straight into the goal defended by the opponent of `team`,
+   * triggering every live goal effect (explosion, slow-mo, optional specific dance, close-up & replay).
+   */
+  triggerDebugGoal(team: Team, dance?: CelebrateDance): void {
+    if (this.flow.phase !== 'playing') {
+      this.flow.startKickoff();
+    }
+    const candidates = this.playersOf(team);
+    const striker =
+      candidates.find((p) => p.role === PlayerRole.Forward) ??
+      candidates.find((p) => p.role !== PlayerRole.Goalkeeper) ??
+      candidates[0];
+    if (striker) {
+      const id = this.playerIds.get(striker);
+      if (id) {
+        this.stats.recordShot(id);
+      }
+      const dir = attackDirectionOf(team);
+      striker.teleport({ x: dir * (this.pitchLength * 0.28), y: 0, z: -1.5 }, dir * 90);
+    }
+    this.pendingDance = dance;
+    const dir = attackDirectionOf(team);
+    this.ball.place({ x: dir * (this.pitchLength * 0.5 - 1.4), y: 1.15, z: 0 });
+    this.ball.kick({ x: dir * 24, y: 1.5, z: 0 });
+  }
+
+  /** Debug scenario: lobs a high ball in front of the home striker to test headers and bicycle kicks. */
+  triggerDebugHighBall(): void {
+    if (this.flow.phase !== 'playing') {
+      this.flow.startKickoff();
+    }
+    const striker =
+      this.playersOf(Team.Home).find((p) => p.role === PlayerRole.Forward) ?? this.home[0];
+    const origin = striker ? striker.position : { x: 4, y: 0, z: 0 };
+    this.ball.place({ x: origin.x + 1.8, y: 2.2, z: origin.z });
+    this.ball.kick({ x: -0.6, y: 6.5, z: 0 });
+  }
+
+  /** Debug scenario: blasts the ball into the north energy field wall to test ripples, sparks and trail. */
+  triggerDebugWallBlast(): void {
+    if (this.flow.phase !== 'playing') {
+      this.flow.startKickoff();
+    }
+    this.ball.place({ x: 0, y: 1.5, z: 0 });
+    this.ball.kick({ x: 5, y: 5, z: -28 });
+  }
+
+  /** Debug scenario: puts a home attacker on a clean 1v1 breakaway facing the away goalkeeper. */
+  triggerDebugBreakaway(): void {
+    if (this.flow.phase !== 'playing') {
+      this.flow.startKickoff();
+    }
+    const striker =
+      this.playersOf(Team.Home).find((p) => p.role === PlayerRole.Forward) ?? this.home[0];
+    if (!striker) {
+      return;
+    }
+    const spot = { x: this.pitchLength * 0.16, y: 0, z: 0 };
+    striker.teleport(spot, 90);
+    this.ball.place({ x: spot.x + 1.2, y: this.ball.radius, z: 0 });
+    this.ball.kick({ x: 3, y: 0, z: 0 });
+  }
+
   /** Starts a fresh match from 0–0 and clears all match statistics. */
   restart(): void {
     this.stats.reset();
     this.lastScorer = undefined;
+    this.lastScorerPlayerRef = undefined;
     this.flow.restart();
   }
 
@@ -202,6 +332,7 @@ export class Match implements AiMatchView {
   backToStart(): void {
     this.stats.reset();
     this.lastScorer = undefined;
+    this.lastScorerPlayerRef = undefined;
     this.flow.stop();
     this.lineUp();
   }
@@ -214,6 +345,22 @@ export class Match implements AiMatchView {
     for (const figure of this.figures) {
       figure.update(frameTime);
     }
+  }
+
+  private closestFieldPlayer(team: Team): Player | undefined {
+    const candidates = this.playersOf(team);
+    const outfield = candidates.filter((p) => p.role !== PlayerRole.Goalkeeper);
+    const pool = outfield.length > 0 ? outfield : candidates;
+    let best: Player | undefined;
+    let bestDistance = Infinity;
+    for (const player of pool) {
+      const dist = player.distanceToBall;
+      if (dist < bestDistance) {
+        bestDistance = dist;
+        best = player;
+      }
+    }
+    return best;
   }
 
   private step(deltaTime: number): void {

@@ -1,0 +1,107 @@
+.debug-panel {
+  position: fixed;
+  top: 86px;
+  left: 12px;
+  width: min(296px, calc(100vw - 24px));
+  max-height: calc(100vh - 124px);
+  display: flex;
+  flex-direction: column;
+  background: rgb(8 12 24 / 0.9);
+  color: #dbe6f7;
+  border: 1px solid #2c3d61;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(8px);
+  font: 13px/1.35 system-ui, sans-serif;
+  z-index: 11;
+  overflow: hidden;
+}
+
+.debug-panel[hidden] {
+  display: none;
+}
+
+.debug-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid #22304d;
+}
+
+.debug-panel__header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffd27a;
+}
+
+.debug-panel__close {
+  background: none;
+  border: 0;
+  color: #9fb4d8;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.debug-panel__close:hover {
+  color: #ffffff;
+}
+
+.debug-panel__meta {
+  padding: 5px 12px;
+  font-size: 11.5px;
+  color: #8ea6cf;
+  background: rgb(255 255 255 / 0.03);
+  border-bottom: 1px solid #1b2740;
+  font-variant-numeric: tabular-nums;
+}
+
+.debug-panel__body {
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.debug-panel__group h3 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7e97c2;
+}
+
+.debug-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.debug-panel__btn {
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #2c3d61;
+  background: rgb(22 33 58 / 0.85);
+  color: #e6eefb;
+  font: 12px/1.2 system-ui, sans-serif;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+
+.debug-panel__btn:hover {
+  background: rgb(34 52 90 / 0.95);
+  border-color: #19d9cc;
+}
+
+.debug-panel__btn:active {
+  transform: scale(0.97);
+}

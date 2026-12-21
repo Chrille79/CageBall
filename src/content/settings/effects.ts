@@ -114,6 +114,23 @@ export const goalCelebrationSettings = defineSettings('goalCelebration', 'Målfi
     default: 0.5,
     step: 0.05,
   },
+  closeUp: {
+    label: 'Närbild på målskytten',
+    description:
+      'Om kameran sveper in i närbild på målskytten medan hen dansar. 1 = på, 0 = av.',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 1,
+  },
+  closeUpDistance: {
+    label: 'Närbildens avstånd',
+    description: 'Hur nära kameran sveper in mot målskytten under målfirandet, i meter.',
+    min: 2,
+    max: 8,
+    default: 3.8,
+    step: 0.2,
+  },
 });
 
 /** How much one kind of event rumbles a gamepad. */

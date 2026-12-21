@@ -276,6 +276,74 @@ export class MatchFlow {
     this.currentPhase = MatchPhase.Waiting;
   }
 
+  /**
+   * Ensures the current goal celebration lasts at least `minDuration` seconds (in game time)
+   * so long celebration animations can finish before the replay or next kickoff begins.
+   */
+  extendCelebration(minDuration: number): void {
+    if (this.currentPhase === MatchPhase.Celebrating && minDuration > this.pauseLeft) {
+      this.pauseLeft = minDuration;
+    }
+  }
+
+  /** Ends an active goal celebration right away and moves on to the replay or next kickoff. */
+  skipCelebration(): void {
+    if (this.currentPhase !== MatchPhase.Celebrating) {
+      return;
+    }
+    this.pauseLeft = 0;
+    if (this.replayPending) {
+      this.replayPending = false;
+      this.currentPhase = MatchPhase.Replay;
+      this.replayStarted.emit(this.lastScorer);
+    } else if (this.goldenGoalDecided) {
+      this.finishMatch();
+    } else {
+      this.play();
+    }
+  }
+
+  /**
+   * Jumps the match clock close to the end of the chosen half (for rapid testing of
+   * half-time, Golden Goal overtime, or full-time transitions).
+   */
+  jumpToHalfEnd(half: 1 | 2, secondsLeft = 1.5, tieScore = false): void {
+    if (this.currentPhase === MatchPhase.Waiting || this.currentPhase === MatchPhase.Finished) {
+      this.score.reset();
+    }
+    this.inOvertime = false;
+    this.overtimeElapsed = 0;
+    this.goldenGoalDecided = false;
+    this.replayPending = false;
+    this.countdownBeatsLeft = 0;
+    this.countdownTimer = 0;
+    this.currentHalf = half;
+    this.playedInHalf = Math.max(0, this.timings.halfLength - Math.max(0.1, secondsLeft));
+    if (tieScore) {
+      while (this.score.home < this.score.away) {
+        this.score.addGoal(Team.Home);
+      }
+      while (this.score.away < this.score.home) {
+        this.score.addGoal(Team.Away);
+      }
+      if (this.score.home === 0) {
+        this.score.addGoal(Team.Home);
+        this.score.addGoal(Team.Away);
+      }
+    }
+    this.currentPhase = MatchPhase.Playing;
+  }
+
+  /** Ends the match immediately with the full-time whistle (for testing the stats summary). */
+  triggerFullTime(): void {
+    if (this.currentPhase === MatchPhase.Waiting) {
+      this.score.reset();
+    }
+    this.replayPending = false;
+    this.countdownBeatsLeft = 0;
+    this.finishMatch();
+  }
+
   /** Call when the replay of a goal is over. Continues with a kickoff, or ends the match on a Golden Goal. */
   endReplay(): void {
     if (this.currentPhase === MatchPhase.Replay) {

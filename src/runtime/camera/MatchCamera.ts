@@ -67,6 +67,11 @@ export class MatchCamera {
     return this.swingProgress < 1;
   }
 
+  /** Where the match camera is currently looking, in world coordinates. */
+  get lookTarget(): Vec3 {
+    return this.lookAt;
+  }
+
   /** Swings the camera over to another view. 1 is the first one. */
   showView(viewNumber: number): void {
     const index = viewNumber - 1;

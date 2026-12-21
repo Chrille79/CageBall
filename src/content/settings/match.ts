@@ -22,10 +22,10 @@ export const matchSettings = defineSettings('match', 'Match', {
   kickoffDelay: {
     label: 'Paus efter mål',
     description:
-      'Hur länge spelet fortsätter efter ett mål innan alla ställs upp för avspark igen, i sekunder. Tid för jubel och effekter.',
+      'Hur länge spelet fortsätter efter ett mål innan alla ställs upp för avspark igen, i sekunder. Tid för måldans och effekter.',
     min: 0,
     max: 10,
-    default: 2,
+    default: 3.5,
     step: 0.1,
   },
   goldenGoal: {

@@ -35,6 +35,8 @@ type Pose =
   | 'keeperCatch'
   | 'keeperDirecting'
   | 'keeperMiss'
+  | 'celebrate'
+  | 'victory'
   | 'stunned'
   | 'standUp';
 
@@ -52,12 +54,17 @@ const POSES: readonly Pose[] = [
   'keeperCatch',
   'keeperDirecting',
   'keeperMiss',
+  'celebrate',
+  'victory',
   'stunned',
   'standUp',
 ];
 
 /** The running steps, one for each way the player can run compared to where it looks. */
 type Step = 'jog' | 'jogBackward' | 'jogLeft' | 'jogRight';
+
+/** Named goal-scorer celebration dances that can be chosen at random or forced in debug mode. */
+export type CelebrateDance = 'breakdance' | 'snake' | 'gangnam' | 'macarena';
 
 const STEPS: readonly Step[] = ['jog', 'jogBackward', 'jogLeft', 'jogRight'];
 
@@ -112,6 +119,14 @@ export class PlayerCharacter {
   private readonly keeperDropKickClip: AnimationAction;
   private readonly keeperSaveClips: readonly AnimationAction[];
   private readonly keeperScoopClip: AnimationAction;
+  private readonly celebrateClips: Readonly<Record<CelebrateDance, AnimationAction>>;
+  private readonly celebrateOrder: readonly CelebrateDance[] = [
+    'breakdance',
+    'snake',
+    'gangnam',
+    'macarena',
+  ];
+  private readonly victoryClips: readonly AnimationAction[];
   private readonly tackles: readonly TackleVariant[];
   private readonly headers: readonly HeaderVariant[];
   /** Where in the playing header clip the head meets the ball. */
@@ -139,6 +154,8 @@ export class PlayerCharacter {
   private directingCooldown = 6;
   /** A goal went in while the goalkeeper was down or diving. Shown once they are up again. */
   private missPending = false;
+  /** A celebration queued while this player finishes a fall, dive or bicycle kick. */
+  private celebrationPending: 'celebrate' | 'victory' | undefined;
 
   constructor(
     assets: CharacterAssets,
@@ -213,6 +230,13 @@ export class PlayerCharacter {
     this.keeperDropKickClip = action('keeperDropKick', false);
     this.keeperSaveClips = [action('keeperCatch', false), action('keeperBlock', false)];
     this.keeperScoopClip = action('keeperScoop', false);
+    this.celebrateClips = {
+      breakdance: action('celebrateBreakdance', false),
+      snake: action('celebrateSnake', false),
+      gangnam: action('celebrateGangnam', false),
+      macarena: action('celebrateMacarena', false),
+    };
+    this.victoryClips = [action('victory1', true), action('victory2', true)];
     this.moves = {
       pass: this.passClips[0]!,
       shoot: this.normalShotClip,
@@ -223,6 +247,8 @@ export class PlayerCharacter {
       keeperCatch: this.keeperSaveClips[0]!,
       keeperDirecting: action('keeperDirecting', false),
       keeperMiss: action('keeperMiss', false),
+      celebrate: this.celebrateClips.breakdance,
+      victory: this.victoryClips[0]!,
       stunned: action('stunned', false),
       standUp: action('standUp', false),
     };
@@ -317,6 +343,35 @@ export class PlayerCharacter {
     }
   }
 
+  /**
+   * The goal scorer breaks into a celebration dance (random unless `dance` is specified).
+   * Returns the dance's duration in seconds.
+   */
+  showGoalScored(dance?: CelebrateDance): number {
+    const picked =
+      dance ??
+      this.celebrateOrder[Math.floor(Math.random() * this.celebrateOrder.length)] ??
+      'breakdance';
+    const clip = this.celebrateClips[picked];
+    this.useMove('celebrate', clip);
+    const duration = clip.getClip().duration;
+    if (this.player.logic.state === PlayerState.Ready) {
+      this.show('celebrate', 0.22, 0);
+      return duration;
+    }
+    this.celebrationPending = 'celebrate';
+    return duration + 0.5;
+  }
+
+  /** Teammates of the scorer cheer with a random victory pose. */
+  showTeamGoal(): void {
+    if (this.player.logic.state === PlayerState.Ready) {
+      this.startCelebration('victory', 0.25);
+    } else {
+      this.celebrationPending = 'victory';
+    }
+  }
+
   /** How many numbers `recordPose` writes. */
   get poseSize(): number {
     return this.actions.length * 2;
@@ -356,6 +411,7 @@ export class PlayerCharacter {
   /** Goes straight back to standing, without any blending. Used when everyone lines up. */
   stand(): void {
     this.missPending = false;
+    this.celebrationPending = undefined;
     this.directingCooldown = 5 + Math.random() * 5;
     this.speed = 0;
     this.speedChange = 0;
@@ -375,14 +431,30 @@ export class PlayerCharacter {
     this.show('locomotion', 0, 0);
   }
 
-  /** After a dive or a fall: back to running, or to looking sad if a goal went in meanwhile. */
+  /** After a dive or a fall: back to running, or into a pending celebration/miss pose. */
   private backOnFeet(fadeTime: number): void {
-    if (this.missPending) {
+    if (this.celebrationPending) {
+      const pending = this.celebrationPending;
+      this.celebrationPending = undefined;
+      this.startCelebration(pending, fadeTime);
+    } else if (this.missPending) {
       this.missPending = false;
       this.show('keeperMiss', fadeTime, 0);
     } else {
       this.show('locomotion', fadeTime, 0);
     }
+  }
+
+  private startCelebration(kind: 'celebrate' | 'victory', fadeTime: number): void {
+    if (kind === 'victory') {
+      const clip =
+        this.victoryClips[Math.floor(Math.random() * this.victoryClips.length)] ??
+        this.victoryClips[0]!;
+      this.useMove('victory', clip);
+    }
+    // Offset teammate victory loops slightly so teammates don't move in robotic sync.
+    const offset = kind === 'victory' ? Math.random() * 0.35 : 0;
+    this.show(kind, fadeTime, offset);
   }
 
   /** Call once per drawn frame. */
@@ -410,6 +482,8 @@ export class PlayerCharacter {
       (kick - this.bicycleStart()) / Math.max(this.highBall.bicycleDuration, 0.05);
     this.moves.keeperCatch.timeScale = timing.catchPlaySpeed;
     this.moves.keeperMiss.timeScale = timing.missPlaySpeed;
+    this.moves.celebrate.timeScale = 1;
+    this.moves.victory.timeScale = 1;
     this.moves.stunned.timeScale = timing.stunPlaySpeed;
     this.moves.standUp.timeScale = timing.standUpPlaySpeed;
 

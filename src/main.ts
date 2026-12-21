@@ -18,6 +18,7 @@ async function start(): Promise<void> {
   const canvas = requireElement<HTMLCanvasElement>('#game');
   const status = requireElement<HTMLElement>('#status');
   const settingsButton = requireElement<HTMLButtonElement>('#open-settings');
+  const debugButton = requireElement<HTMLButtonElement>('#open-debug');
   const pauseButton = requireElement<HTMLButtonElement>('#toggle-pause');
 
   const progress = new LoadProgress();
@@ -30,6 +31,14 @@ async function start(): Promise<void> {
     settingsButton.blur();
   });
   settingsButton.hidden = false;
+
+  if (game.debugPanel) {
+    debugButton.addEventListener('click', () => {
+      game.debugPanel?.toggle();
+      debugButton.blur();
+    });
+    debugButton.hidden = false;
+  }
 
   const syncPauseButton = (): void => {
     pauseButton.hidden = !game.canPause && !game.paused;

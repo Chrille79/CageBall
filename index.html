@@ -67,6 +67,7 @@
         display: none;
       }
       #open-settings,
+      #open-debug,
       #toggle-pause {
         padding: 4px 10px;
         color: #dbe6f7;
@@ -75,6 +76,10 @@
         border-radius: 6px;
         font: 13px/1.4 system-ui, sans-serif;
         cursor: pointer;
+      }
+      #open-debug {
+        border-color: rgb(255 210 122 / 0.45);
+        color: #ffd27a;
       }
       #toggle-pause.is-paused {
         border-color: rgb(25 217 204 / 0.85);
@@ -152,6 +157,7 @@
     <canvas id="game"></canvas>
     <div id="corner">
       <button id="open-settings" type="button" hidden>Inställningar</button>
+      <button id="open-debug" type="button" hidden>Debug</button>
       <button id="toggle-pause" type="button" hidden>Paus</button>
       <span id="version"></span>
     </div>

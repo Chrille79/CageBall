@@ -22,6 +22,8 @@ export interface AiMatchView {
   readonly ball: Ball;
   /** False while the match stands still. */
   readonly inPlay: boolean;
+  /** True while players are celebrating a goal instead of chasing the ball. */
+  readonly isCelebrating?: boolean;
   readonly pitchLength: number;
   readonly pitchWidth: number;
   readonly goalWidth: number;
@@ -86,7 +88,7 @@ export class AiController {
       return;
     }
 
-    if (!this.match.inPlay) {
+    if (!this.match.inPlay || this.match.isCelebrating) {
       this.player.setMove({ x: 0, y: 0, z: 0 });
       this.player.setSprint(false);
       this.timeToNextDecision = 0;

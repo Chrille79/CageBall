@@ -12,10 +12,10 @@ export const replaySettings = defineSettings('replay', 'Repris', {
   },
   delay: {
     label: 'Väntan före repris',
-    description: 'Hur många sekunder man hinner jubla efter målet innan reprisen sveper in.',
+    description: 'Hur många sekunder man hinner jubla och se målfirandet innan reprisen sveper in.',
     min: 0.2,
-    max: 5,
-    default: 1.8,
+    max: 6,
+    default: 3.2,
     step: 0.1,
   },
   before: {

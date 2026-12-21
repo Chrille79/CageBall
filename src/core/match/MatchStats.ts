@@ -58,6 +58,7 @@ export class MatchStats {
   private readonly players = new Map<string, MutablePlayerStats>();
   private lastTouchByTeam: Partial<Record<Team, string>> = {};
   private lastTouchTeam: Team | undefined;
+  private lastScorerPlayerId: string | undefined;
 
   /** Registers a player participating in the match so their individual stats can be tracked. */
   registerPlayer(id: string, name: string, team: Team): void {
@@ -77,6 +78,7 @@ export class MatchStats {
     }
     this.lastTouchByTeam = {};
     this.lastTouchTeam = undefined;
+    this.lastScorerPlayerId = undefined;
   }
 
   recordTouch(playerId: string): void {
@@ -135,6 +137,11 @@ export class MatchStats {
     }
   }
 
+  /** Player ID credited with the latest goal, if known. */
+  get lastGoalScorerId(): string | undefined {
+    return this.lastScorerPlayerId;
+  }
+
   /**
    * Records a goal for `team` and credits the last player on that team who touched the ball,
    * returning that player's name if known.
@@ -146,6 +153,7 @@ export class MatchStats {
     if (scorer) {
       scorer.goals++;
     }
+    this.lastScorerPlayerId = scorer?.id;
     this.lastTouchByTeam = {};
     this.lastTouchTeam = undefined;
     return scorer?.name;

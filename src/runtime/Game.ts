@@ -25,8 +25,10 @@ import {
 import { SettingsStore } from '../core/settings/Settings';
 import { MatchPhase } from '../core/match/MatchFlow';
 import { Signal } from '../core/Signal';
+import { Team } from '../core/Team';
 import { ArenaColliders } from './arena/ArenaColliders';
 import { BackgroundMusic } from './audio/BackgroundMusic';
+import { CrowdAudio } from './audio/CrowdAudio';
 import { SoundEffects } from './audio/SoundEffects';
 import { readArenaDimensions } from './arena/arenaDimensions';
 import { ArenaVisuals } from './arena/ArenaVisuals';
@@ -39,7 +41,9 @@ import { ReplayRecorder } from './replay/ReplayRecorder';
 import { ReplayWipe } from './replay/ReplayWipe';
 import { Ball } from './ball/Ball';
 import { BallTrail } from './ball/BallTrail';
+import { CelebrationCamera } from './camera/CelebrationCamera';
 import { MatchCamera } from './camera/MatchCamera';
+import { DebugPanel } from './hud/DebugPanel';
 import { KeyHints } from './hud/KeyHints';
 import { MatchHud } from './hud/MatchHud';
 import { PauseMenu } from './hud/PauseMenu';
@@ -89,6 +93,8 @@ export interface GameHandle {
   readonly teamSelect: TeamSelect;
   readonly camera: MatchCamera;
   readonly panel: SettingsPanel;
+  /** Debug scenario panel (available in dev mode or when `?debug` is in the address). */
+  readonly debugPanel: DebugPanel | undefined;
   /** True while the match is paused. */
   readonly paused: boolean;
   /** True when pausing is currently allowed (an active match is running). */
@@ -241,10 +247,12 @@ export async function startGame(
 
   // Both teams, with the computer steering everyone the person does not.
   const match = new Match(settings, physics, ball, characters);
+  const celebrationCamera = new CelebrationCamera(settings, match, camera);
   const ballTrail = new BallTrail(settings, match, ball);
   const particles = new ArenaParticles(settings, match, ball);
   const rumble = new GamepadRumble(settings, match, ball);
   const music = new BackgroundMusic(settings, match);
+  const crowd = new CrowdAudio(settings, match);
   scene.add(match.group, ballTrail.mesh, particles.group);
 
   // The people who play. They are put together when a match starts, from the picks in the lobby.
@@ -513,6 +521,8 @@ export async function startGame(
       }
       if (replay.freezesMatch) {
         replay.skip();
+      } else if (match.isCelebrating) {
+        match.flow.skipCelebration();
       } else if (teamSelect.open) {
         startMatch();
       } else if (match.flow.phase === MatchPhase.Finished) {
@@ -530,6 +540,8 @@ export async function startGame(
       }
       if (replay.freezesMatch) {
         replay.skip();
+      } else if (match.isCelebrating) {
+        match.flow.skipCelebration();
       } else if (teamSelect.open) {
         startMatch();
       } else if (match.flow.phase === MatchPhase.Finished) {
@@ -537,10 +549,197 @@ export async function startGame(
       }
     },
   });
+  const debugEnabled =
+    import.meta.env.DEV || new URLSearchParams(window.location.search).has('debug');
+  const ensureLiveForDebug = (): void => {
+    if (paused) {
+      setPaused(false);
+    }
+    if (teamSelect.open) {
+      startMatch();
+    }
+    if (replay.freezesMatch) {
+      replay.skip();
+    }
+  };
+  const backendLabel = backend === 'webgpu' ? 'WebGPU' : 'WebGL';
+  const debugPanel = debugEnabled
+    ? new DebugPanel(overlay, backendLabel, [
+        {
+          title: 'Mål & danser',
+          items: [
+            {
+              label: 'Mål GLÖD',
+              hint: 'Gör mål för GLÖD med slumpad måldans',
+              run: () => {
+                ensureLiveForDebug();
+                match.triggerDebugGoal(Team.Home);
+              },
+            },
+            {
+              label: 'Mål VÅG',
+              hint: 'Gör mål för VÅG med slumpad måldans',
+              run: () => {
+                ensureLiveForDebug();
+                match.triggerDebugGoal(Team.Away);
+              },
+            },
+            {
+              label: 'Breakdance',
+              hint: 'Mål med Breakdance-firande',
+              run: () => {
+                ensureLiveForDebug();
+                match.triggerDebugGoal(Team.Home, 'breakdance');
+              },
+            },
+            {
+              label: 'Snake',
+              hint: 'Mål med Snake Hip Hop-firande',
+              run: () => {
+                ensureLiveForDebug();
+                match.triggerDebugGoal(Team.Home, 'snake');
+              },
+            },
+            {
+              label: 'Gangnam',
+              hint: 'Mål med Gangnam Style-firande',
+              run: () => {
+                ensureLiveForDebug();
+                match.triggerDebugGoal(Team.Home, 'gangnam');
+              },
+            },
+            {
+              label: 'Macarena',
+              hint: 'Mål med Macarena-firande',
+              run: () => {
+                ensureLiveForDebug();
+                match.triggerDebugGoal(Team.Home, 'macarena');
+              },
+            },
+            {
+              label: 'Hoppa vidare',
+              hint: 'Hoppar förbi pågående firande eller repris',
+              run: () => {
+                if (replay.freezesMatch) {
+                  replay.skip();
+                } else if (match.isCelebrating) {
+                  match.flow.skipCelebration();
+                }
+              },
+            },
+            {
+              label: 'Byt kamera',
+              hint: 'Växlar mellan kameravy 1 och 2',
+              run: () => camera.showNextView(),
+            },
+          ],
+        },
+        {
+          title: 'Matchflöde',
+          items: [
+            {
+              label: 'Avspark 3–2–1',
+              hint: 'Startar om med avsparksnedräkning',
+              run: () => {
+                ensureLiveForDebug();
+                match.restart();
+              },
+            },
+            {
+              label: 'Halvtid (1,5s)',
+              hint: 'Hoppar till 1,5 sekunder kvar av 1:a halvlek',
+              run: () => {
+                ensureLiveForDebug();
+                match.flow.jumpToHalfEnd(1, 1.5);
+              },
+            },
+            {
+              label: 'Golden Goal (1,5s)',
+              hint: 'Sätter oavgjort med 1,5 s kvar av 2:a halvlek',
+              run: () => {
+                ensureLiveForDebug();
+                match.flow.jumpToHalfEnd(2, 1.5, true);
+              },
+            },
+            {
+              label: 'Slutsignal',
+              hint: 'Visar slutsignal, matchstatistik och MVP direkt',
+              run: () => {
+                ensureLiveForDebug();
+                match.flow.triggerFullTime();
+              },
+            },
+          ],
+        },
+        {
+          title: 'Spel & effekter',
+          items: [
+            {
+              label: 'Hög boll',
+              hint: 'Lyfter bollen högt framför anfallaren (nick/cykelspark)',
+              run: () => {
+                ensureLiveForDebug();
+                match.triggerDebugHighBall();
+              },
+            },
+            {
+              label: 'Friläge',
+              hint: 'Ställer anfallaren fri mot målvakten',
+              run: () => {
+                ensureLiveForDebug();
+                match.triggerDebugBreakaway();
+              },
+            },
+            {
+              label: 'Skott i vägg',
+              hint: 'Drar iväg bollen hårt i energifältet (gnistor & ringar)',
+              run: () => {
+                ensureLiveForDebug();
+                match.triggerDebugWallBlast();
+              },
+            },
+          ],
+        },
+        {
+          title: 'Publik',
+          items: [
+            {
+              label: 'Målvrål',
+              hint: 'Spelar upp arenans målvrål direkt',
+              run: () => crowd.playGoalRoar(),
+            },
+            {
+              label: 'Läktarramsa',
+              hint: 'Startar en slumpad läktarramsa',
+              run: () => crowd.playRandomChant(),
+            },
+            {
+              label: 'Räddningsjubel',
+              hint: 'Spelar upp publikens räddningsjubel',
+              run: () => crowd.playSaveCheer(0.85, true),
+            },
+            {
+              label: 'Tackling (oooh)',
+              hint: 'Spelar upp publikens "ooooh!" vid tackling',
+              run: () => crowd.playTackleOoh(0.9, true, 0),
+            },
+            {
+              label: 'Applåder',
+              hint: 'Spelar upp stora arenaapplåder',
+              run: () => crowd.playApplause(0.95),
+            },
+          ],
+        },
+      ])
+    : undefined;
+
   input.bind({ keys: ['Digit1', 'Numpad1'], onPress: () => !paused && camera.showView(1) });
   input.bind({ keys: ['Digit2', 'Numpad2'], onPress: () => !paused && camera.showView(2) });
   input.bind({ buttons: [GamepadButton.View], onPress: () => !paused && camera.showNextView() });
   input.bind({ keys: ['KeyP'], onPress: () => panel.toggle() });
+  if (debugPanel) {
+    input.bind({ keys: ['F9'], onPress: () => debugPanel.toggle() });
+  }
   input.bind({ keys: ['KeyT'], onPress: () => !paused && !teamSelect.open && openTeamSelect() });
 
   const resize = (): void => {
@@ -576,6 +775,7 @@ export async function startGame(
     input.update();
     sounds.update();
     music.update(frameTime, paused);
+    crowd.update(frameTime, paused);
     teamSelect.update();
     pauseMenu.update(panel.isOpen);
     rebuildArena();
@@ -603,21 +803,23 @@ export async function startGame(
       recorder.capture();
     }
     const replayTime = replay.update(frameTime);
+    if (!replay.showsReplay) {
+      camera.update(frameTime);
+      celebrationCamera.apply(frameTime);
+      effects.shakeCamera(camera.camera);
+    }
+    const hideOverlays = replay.showsReplay || celebrationCamera.isActive;
     for (const person of people) {
       person.marker.update(frameTime);
-      person.passIndicator.update(frameTime, replay.showsReplay);
-      person.shotIndicator.update(frameTime, replay.showsReplay);
-      // The ring and the sprint bar belong to the match, not to the replay.
-      person.marker.mesh.visible = !replay.showsReplay;
-      if (replay.showsReplay) {
+      person.passIndicator.update(frameTime, hideOverlays);
+      person.shotIndicator.update(frameTime, hideOverlays);
+      // The ring and the sprint bar belong to the match, not to the celebration close-up or replay.
+      person.marker.mesh.visible = !hideOverlays;
+      if (hideOverlays) {
         person.marker.sprintBar.visible = false;
       }
     }
     fieldEffects.update(elapsed);
-    if (!replay.showsReplay) {
-      camera.update(frameTime);
-      effects.shakeCamera(camera.camera);
-    }
     const effectTime = replay.showsReplay ? replayTime : replay.freezesMatch ? 0 : gameTime;
     ballTrail.update(effectTime, camera.camera.position, !replay.showsReplay);
     particles.update(effectTime, !replay.showsReplay);
@@ -625,18 +827,19 @@ export async function startGame(
     sky.follow(camera.camera);
     const touchPerson = people.find((person) => person.device === TOUCH);
     const showTouch =
-      touchPerson !== undefined && !teamSelect.open && match.inPlay && !replay.showsReplay;
+      touchPerson !== undefined && !teamSelect.open && match.inPlay && !match.isCelebrating && !replay.showsReplay;
     touchControls.setVisible(showTouch);
     if (showTouch) {
       touchControls.syncPlayer(touchPerson.controller.player);
     }
     const keyboardPerson = people.find((person) => person.device === KEYBOARD);
     keyHints.sync(
-      keyboardPerson !== undefined && !teamSelect.open && match.inPlay && !replay.showsReplay,
+      keyboardPerson !== undefined && !teamSelect.open && match.inPlay && !match.isCelebrating && !replay.showsReplay,
       keyboardPerson?.controller.player,
     );
-    hud.peopleHidden = replay.showsReplay;
+    hud.peopleHidden = hideOverlays;
     hud.update(elapsed);
+    debugPanel?.update(frameTime, match.flow.phase, backendLabel);
     renderFrame();
   });
 
@@ -649,6 +852,7 @@ export async function startGame(
     teamSelect,
     camera,
     panel,
+    debugPanel,
     get paused() {
       return paused;
     },

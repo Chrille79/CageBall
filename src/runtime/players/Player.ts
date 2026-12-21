@@ -86,6 +86,8 @@ export class Player implements BallHolder {
   private lastDiveSide: DiveSide = 'left';
   private lastPassLofted = false;
   private currentYaw = 0;
+  /** Optional yaw target used while celebrating a goal so the scorer dances toward the camera. */
+  private forcedFacingYaw: number | undefined;
   /** The yaw at the last two physics steps. The drawn player turns smoothly between them. */
   private previousYaw = 0;
   private steppedYaw = 0;
@@ -423,11 +425,17 @@ export class Player implements BallHolder {
     );
   }
 
+  /** Turns the player toward `yaw` (in degrees) while standing still during a goal celebration. */
+  setCelebrationFacing(yaw: number | undefined): void {
+    this.forcedFacingYaw = yaw;
+  }
+
   /** Moves the player to a new place at once, standing still and without the ball. Used at kickoff. */
   teleport(position: Vec3, yaw: number): void {
     this.logic.dropBall();
     this.moveInput = { x: 0, y: 0, z: 0 };
     this.sprint = false;
+    this.forcedFacingYaw = undefined;
     this.stamina.refill();
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setTranslation(position, true);
@@ -531,7 +539,13 @@ export class Player implements BallHolder {
 
         const wanted = { x: this.moveInput.x * speed, y: 0, z: this.moveInput.z * speed };
         flat = moveTowards(flat, wanted, feel.acceleration * deltaTime);
-        if (this.watchesBall()) {
+        if (this.forcedFacingYaw !== undefined) {
+          this.currentYaw = turnTowards(
+            this.currentYaw,
+            this.forcedFacingYaw,
+            feel.turnSpeed * deltaTime,
+          );
+        } else if (this.watchesBall()) {
           this.turnTowardsBall(deltaTime);
         } else {
           this.turnTowardsMove(deltaTime, flat);
