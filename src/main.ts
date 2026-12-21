@@ -49,7 +49,16 @@ async function start(): Promise<void> {
   }
 
   const renderer = game.backend === 'webgpu' ? 'WebGPU' : 'WebGL (reservläge)';
-  status.textContent = `Handkontroll: spak · RT sprint · A pass · RB lyft · B skott · X tackling · LB byt · Y avspark · Menu paus  |  Tangentbord: WASD/Pilar · Skift sprint · Mellanslag skjut/tackla · E/X pass/byt · F/C lyft · Esc paus  |  1–2 kamera · T lag · P inställningar · ${renderer}`;
+  const showRenderError = (message: string): void => {
+    status.textContent = `Grafikfel (${renderer}): ${message}`;
+    status.style.color = '#ff9b9b';
+  };
+  if (game.lastRenderError) {
+    showRenderError(game.lastRenderError);
+  } else {
+    status.textContent = `Handkontroll: spak · RT sprint · A pass · RB lyft · B skott · X tackling · LB byt · Y avspark · Menu paus  |  Tangentbord: WASD/Pilar · Skift sprint · Mellanslag skjut/tackla · E/X pass/byt · F/C lyft · Esc paus  |  1–2 kamera · T lag · P inställningar · ${renderer}`;
+  }
+  game.renderError.subscribe(showRenderError);
 }
 
 start().catch((error: unknown) => {

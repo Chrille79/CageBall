@@ -95,6 +95,10 @@ export interface GameHandle {
   readonly canPause: boolean;
   /** Raised whenever `paused` or `canPause` changes. */
   readonly pauseChanged: Signal<void>;
+  /** Raised once if the GPU backend or render pass reports an error. */
+  readonly renderError: Signal<string>;
+  /** First GPU/render error observed, if any. */
+  readonly lastRenderError: string | undefined;
   togglePause(): void;
   setPaused(paused: boolean): void;
 }
@@ -128,6 +132,42 @@ export async function startGame(
     SoundEffects.load(settings, progress),
   ]);
   renderer.shadowMap.enabled = true;
+
+  const renderError = new Signal<string>();
+  let lastRenderError: string | undefined;
+  const reportRenderError = (message: string): void => {
+    if (lastRenderError !== undefined) {
+      return;
+    }
+    lastRenderError = message;
+    renderError.emit(message);
+  };
+  const formatGpuError = (info: unknown): string => {
+    if (typeof info === 'string') {
+      return info;
+    }
+    if (info && typeof info === 'object') {
+      const record = info as { api?: string; type?: string; reason?: string; message?: string };
+      const prefix = [record.api, record.type ?? record.reason].filter(Boolean).join(' ');
+      if (record.message) {
+        return prefix ? `${prefix}: ${record.message}` : record.message;
+      }
+      if (prefix) {
+        return prefix;
+      }
+    }
+    return String(info);
+  };
+  const defaultOnError = renderer.onError.bind(renderer);
+  renderer.onError = (info) => {
+    defaultOnError(info);
+    reportRenderError(formatGpuError(info));
+  };
+  const defaultOnDeviceLost = renderer.onDeviceLost.bind(renderer);
+  renderer.onDeviceLost = (info) => {
+    defaultOnDeviceLost(info);
+    reportRenderError(`Device lost: ${formatGpuError(info)}`);
+  };
 
   const detectedQuality = await detectStartupGraphicsQuality(backend, renderer);
   const applyGraphicsPreset = (quality: GraphicsQuality, persist: boolean): void => {
@@ -518,6 +558,15 @@ export async function startGame(
   window.addEventListener('resize', resize);
   resize();
 
+  const renderFrame = (): void => {
+    try {
+      picture.render();
+    } catch (error) {
+      console.error(error);
+      reportRenderError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   let lastTime = performance.now();
   let elapsed = 0;
   await renderer.setAnimationLoop((now: number) => {
@@ -532,7 +581,7 @@ export async function startGame(
     rebuildArena();
 
     if (paused) {
-      picture.render();
+      renderFrame();
       return;
     }
 
@@ -588,7 +637,7 @@ export async function startGame(
     );
     hud.peopleHidden = replay.showsReplay;
     hud.update(elapsed);
-    picture.render();
+    renderFrame();
   });
 
   return {
@@ -607,6 +656,10 @@ export async function startGame(
       return canPause();
     },
     pauseChanged,
+    renderError,
+    get lastRenderError() {
+      return lastRenderError;
+    },
     togglePause,
     setPaused,
   };

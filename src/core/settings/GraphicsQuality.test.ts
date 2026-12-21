@@ -99,14 +99,23 @@ describe('shouldUseWebGpu', () => {
     ).toBe(true);
   });
 
-  it('falls back to WebGL 2 on Xbox Edge even when an adapter is reported', () => {
+  it('falls back to WebGL 2 on Xbox Edge when WebGL 2 is available, but keeps WebGPU if WebGL 2 is absent', () => {
     expect(
       shouldUseWebGpu({
         userAgent: xboxUa,
         hasAdapter: true,
+        hasWebGL2: true,
         isFallbackAdapter: false,
       }),
     ).toBe(false);
+    expect(
+      shouldUseWebGpu({
+        userAgent: xboxUa,
+        hasAdapter: true,
+        hasWebGL2: false,
+        isFallbackAdapter: false,
+      }),
+    ).toBe(true);
   });
 
   it('falls back to WebGL 2 when no adapter exists or only a software adapter is available', () => {

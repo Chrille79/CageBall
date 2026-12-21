@@ -40,10 +40,30 @@ async function requestAdapterWithTimeout(
   }
 }
 
+function canUseWebGL2(): boolean {
+  try {
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl2');
+    if (!gl) {
+      return false;
+    }
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function prefersWebGLFallback(): Promise<boolean> {
+  const hasWebGL2 = canUseWebGL2();
+  if (!hasWebGL2) {
+    // WebGL 2 is unavailable in this browser; let Three.js use WebGPU instead of crashing.
+    return false;
+  }
+
   const userAgent = navigator.userAgent ?? '';
   // Skip WebGPU probing altogether on platforms known to expose broken WebGPU (e.g. Xbox Edge).
-  if (!shouldUseWebGpu({ userAgent, hasAdapter: true })) {
+  if (!shouldUseWebGpu({ userAgent, hasAdapter: true, hasWebGL2 })) {
     return true;
   }
 
@@ -63,6 +83,7 @@ async function prefersWebGLFallback(): Promise<boolean> {
   return !shouldUseWebGpu({
     userAgent,
     hasAdapter: true,
+    hasWebGL2,
     isFallbackAdapter: adapter.isFallbackAdapter === true,
     adapterName,
   });

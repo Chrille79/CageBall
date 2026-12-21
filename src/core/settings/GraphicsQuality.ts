@@ -80,6 +80,8 @@ export interface WebGpuSupportHints {
   readonly userAgent: string;
   /** True when the browser exposes `navigator.gpu` and returned an adapter. */
   readonly hasAdapter: boolean;
+  /** True when the browser can create a WebGL 2 context (defaults to true). */
+  readonly hasWebGL2?: boolean;
   /** True when WebGPU reported a software/fallback adapter. */
   readonly isFallbackAdapter?: boolean;
   /** GPU adapter description/vendor/device string if exposed. */
@@ -88,12 +90,15 @@ export interface WebGpuSupportHints {
 
 /**
  * Decides whether WebGPU should be used or whether the game should start directly on WebGL 2.
- * Skips WebGPU on Xbox Edge (where `navigator.gpu` is exposed but renders a blank canvas)
- * and when WebGPU only offers a software fallback adapter.
+ * Skips WebGPU on Xbox Edge or software fallback adapters only when WebGL 2 is actually available.
  */
 export function shouldUseWebGpu(hints: WebGpuSupportHints): boolean {
   if (!hints.hasAdapter) {
     return false;
+  }
+  // Never fall back to WebGL 2 if the browser cannot create a WebGL 2 context at all.
+  if (hints.hasWebGL2 === false) {
+    return true;
   }
   if (UNRELIABLE_WEBGPU_UA.test(hints.userAgent)) {
     return false;
