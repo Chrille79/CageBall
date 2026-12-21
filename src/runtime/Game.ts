@@ -10,6 +10,7 @@ import {
 import type { LoadProgress } from '../core/loading/LoadProgress';
 import { SettingsStore } from '../core/settings/Settings';
 import { MatchPhase } from '../core/match/MatchFlow';
+import { Signal } from '../core/Signal';
 import { ArenaColliders } from './arena/ArenaColliders';
 import { BackgroundMusic } from './audio/BackgroundMusic';
 import { SoundEffects } from './audio/SoundEffects';
@@ -25,6 +26,7 @@ import { BallTrail } from './ball/BallTrail';
 import { MatchCamera } from './camera/MatchCamera';
 import { KeyHints } from './hud/KeyHints';
 import { MatchHud } from './hud/MatchHud';
+import { PauseMenu } from './hud/PauseMenu';
 import { TeamSelect } from './hud/TeamSelect';
 import { Match } from './match/Match';
 import { createRenderer, type RendererBackend } from './createRenderer';
@@ -63,6 +65,14 @@ export interface GameHandle {
   readonly teamSelect: TeamSelect;
   readonly camera: MatchCamera;
   readonly panel: SettingsPanel;
+  /** True while the match is paused. */
+  readonly paused: boolean;
+  /** True when pausing is currently allowed (an active match is running). */
+  readonly canPause: boolean;
+  /** Raised whenever `paused` or `canPause` changes. */
+  readonly pauseChanged: Signal<void>;
+  togglePause(): void;
+  setPaused(paused: boolean): void;
 }
 
 /** Work that is not a file still takes a moment. It counts as a file of this many bytes. */
@@ -139,16 +149,50 @@ export async function startGame(
     touchControls.setVisible(false);
     hud.setControllers(humans);
   };
+  const pauseChanged = new Signal<void>();
+  let paused = false;
+
+  const canPause = (): boolean =>
+    !teamSelect.open &&
+    match.flow.phase !== MatchPhase.Waiting &&
+    match.flow.phase !== MatchPhase.Finished;
+
+  const setPaused = (next: boolean): void => {
+    const target = next && canPause();
+    if (target === paused) {
+      return;
+    }
+    paused = target;
+    if (paused) {
+      rumble.stopAll();
+      touchControls.setVisible(false);
+      keyHints.sync(false, undefined);
+      pauseMenu.show();
+    } else {
+      pauseMenu.hide();
+      for (const person of people) {
+        person.input.resetPending();
+      }
+    }
+    pauseChanged.emit();
+  };
+
+  const togglePause = (): void => setPaused(!paused);
+
   const openTeamSelect = (): void => {
+    setPaused(false);
+    panel.toggle(false);
     sendEveryoneHome();
     match.backToStart();
     teamSelect.show();
+    pauseChanged.emit();
   };
   const startMatch = (): void => {
     if (!teamSelect.lobby.canStart) {
       return;
     }
 
+    setPaused(false);
     teamSelect.hide();
     const picks = teamSelect.picks();
     people = picks.map(({ device, team }) => {
@@ -171,14 +215,39 @@ export async function startGame(
     );
     hud.setControllers(humans);
     match.flow.restart();
+    pauseChanged.emit();
   };
 
   const hud = new MatchHud(overlay, settings, match, camera.camera, openTeamSelect);
   const keyHints = new KeyHints(overlay);
   const teamSelect = new TeamSelect(overlay, window, match, MAX_PEOPLE, startMatch);
+  const panel = new SettingsPanel(overlay, settings, storage);
+  const pauseMenu = new PauseMenu(overlay, window, match, {
+    onResume: () => {
+      panel.toggle(false);
+      setPaused(false);
+    },
+    onRestart: () => {
+      panel.toggle(false);
+      setPaused(false);
+      match.flow.restart();
+      pauseChanged.emit();
+    },
+    onOpenTeams: () => openTeamSelect(),
+    onToggleSettings: () => panel.toggle(),
+  });
   const touchControls = new TouchControls(overlay, {
     onSwitchCamera: () => camera.showNextView(),
     onOpenTeams: () => !teamSelect.open && openTeamSelect(),
+  });
+  match.flow.fullTime.subscribe(() => {
+    setPaused(false);
+    pauseChanged.emit();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && people.length > 0 && canPause() && !paused) {
+      setPaused(true);
+    }
   });
   openTeamSelect();
 
@@ -239,15 +308,34 @@ export async function startGame(
     visualsAreStale = false;
   };
 
-  const panel = new SettingsPanel(overlay, settings, storage);
-
   const input = new ButtonInput(window);
+  input.bind({
+    keys: ['Escape'],
+    buttons: [GamepadButton.Menu],
+    onPress: () => {
+      if (teamSelect.open) {
+        return;
+      }
+      if (panel.isOpen) {
+        panel.toggle(false);
+        return;
+      }
+      if (paused) {
+        setPaused(false);
+      } else if (canPause()) {
+        setPaused(true);
+      }
+    },
+  });
   input.bind({
     keys: ['KeyR'],
     buttons: [GamepadButton.Y],
     // Starts the match from the team screen. During a match it is a new kickoff,
     // and after the final whistle it leads back to the team screen.
     onPress: () => {
+      if (paused) {
+        return;
+      }
       if (replay.freezesMatch) {
         replay.skip();
       } else if (teamSelect.open) {
@@ -262,6 +350,9 @@ export async function startGame(
   input.bind({
     keys: ['Enter'],
     onPress: () => {
+      if (paused) {
+        return;
+      }
       if (replay.freezesMatch) {
         replay.skip();
       } else if (teamSelect.open) {
@@ -271,11 +362,11 @@ export async function startGame(
       }
     },
   });
-  input.bind({ keys: ['Digit1', 'Numpad1'], onPress: () => camera.showView(1) });
-  input.bind({ keys: ['Digit2', 'Numpad2'], onPress: () => camera.showView(2) });
-  input.bind({ buttons: [GamepadButton.View], onPress: () => camera.showNextView() });
-  input.bind({ keys: ['KeyP'], buttons: [GamepadButton.Menu], onPress: () => panel.toggle() });
-  input.bind({ keys: ['KeyT'], onPress: () => !teamSelect.open && openTeamSelect() });
+  input.bind({ keys: ['Digit1', 'Numpad1'], onPress: () => !paused && camera.showView(1) });
+  input.bind({ keys: ['Digit2', 'Numpad2'], onPress: () => !paused && camera.showView(2) });
+  input.bind({ buttons: [GamepadButton.View], onPress: () => !paused && camera.showNextView() });
+  input.bind({ keys: ['KeyP'], onPress: () => panel.toggle() });
+  input.bind({ keys: ['KeyT'], onPress: () => !paused && !teamSelect.open && openTeamSelect() });
 
   const maxPixelRatio = hasTouchScreen() ? 1.5 : 2;
   const resize = (): void => {
@@ -293,18 +384,25 @@ export async function startGame(
   await renderer.setAnimationLoop((now: number) => {
     const frameTime = Math.min(MAX_FRAME_TIME, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
+
+    input.update();
+    sounds.update();
+    music.update(frameTime, paused);
+    teamSelect.update();
+    pauseMenu.update(panel.isOpen);
+    rebuildArena();
+
+    if (paused) {
+      picture.render();
+      return;
+    }
+
     elapsed += frameTime;
 
     // Slow motion after a goal slows the match itself. The camera, the effects and
     // the score keep real time.
     const gameTime = frameTime * effects.timeScale;
     effects.update(frameTime);
-
-    input.update();
-    sounds.update();
-    music.update(frameTime);
-    teamSelect.update();
-    rebuildArena();
     // During a replay the match stands still, and the replay shows the recording instead.
     if (!replay.freezesMatch) {
       recorder.advance(gameTime);
@@ -353,5 +451,23 @@ export async function startGame(
     picture.render();
   });
 
-  return { backend, settings, ball, match, humans, teamSelect, camera, panel };
+  return {
+    backend,
+    settings,
+    ball,
+    match,
+    humans,
+    teamSelect,
+    camera,
+    panel,
+    get paused() {
+      return paused;
+    },
+    get canPause() {
+      return canPause();
+    },
+    pauseChanged,
+    togglePause,
+    setPaused,
+  };
 }

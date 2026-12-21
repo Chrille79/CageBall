@@ -18,6 +18,7 @@ async function start(): Promise<void> {
   const canvas = requireElement<HTMLCanvasElement>('#game');
   const status = requireElement<HTMLElement>('#status');
   const settingsButton = requireElement<HTMLButtonElement>('#open-settings');
+  const pauseButton = requireElement<HTMLButtonElement>('#toggle-pause');
 
   const progress = new LoadProgress();
   progress.changed.subscribe((fraction) => loading.show(fraction));
@@ -30,13 +31,25 @@ async function start(): Promise<void> {
   });
   settingsButton.hidden = false;
 
+  const syncPauseButton = (): void => {
+    pauseButton.hidden = !game.canPause && !game.paused;
+    pauseButton.textContent = game.paused ? 'Fortsätt' : 'Paus';
+    pauseButton.classList.toggle('is-paused', game.paused);
+  };
+  pauseButton.addEventListener('click', () => {
+    game.togglePause();
+    pauseButton.blur();
+  });
+  game.pauseChanged.subscribe(syncPauseButton);
+  syncPauseButton();
+
   // Handy while developing: lets you poke at the game from the browser console.
   if (import.meta.env.DEV) {
     Object.assign(window, { cageball: game });
   }
 
   const renderer = game.backend === 'webgpu' ? 'WebGPU' : 'WebGL (reservläge)';
-  status.textContent = `Handkontroll: spak · RT sprint · A pass · RB lyft · B skott · X tackling · LB byt · Y avspark  |  Tangentbord: WASD/Pilar · Skift sprint · Mellanslag skjut/tackla · E/X pass/byt · F/C lyft  |  1–2 kamera · T lag · P inställningar · ${renderer}`;
+  status.textContent = `Handkontroll: spak · RT sprint · A pass · RB lyft · B skott · X tackling · LB byt · Y avspark · Menu paus  |  Tangentbord: WASD/Pilar · Skift sprint · Mellanslag skjut/tackla · E/X pass/byt · F/C lyft · Esc paus  |  1–2 kamera · T lag · P inställningar · ${renderer}`;
 }
 
 start().catch((error: unknown) => {

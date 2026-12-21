@@ -1,0 +1,131 @@
+.pause-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  background: rgb(5 7 15 / 0.68);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+
+.pause-menu[hidden] {
+  display: none;
+}
+
+.pause-menu__card {
+  width: min(400px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 28px 26px 24px;
+  border: 1px solid #2c3d61;
+  border-radius: 18px;
+  background: rgb(8 12 24 / 0.9);
+  box-shadow:
+    0 20px 60px rgb(0 0 0 / 0.6),
+    0 0 28px rgb(25 217 204 / 0.12);
+  text-align: center;
+}
+
+.pause-menu__title {
+  margin: 0;
+  font: 900 clamp(32px, 6vh, 52px) / 1.05 system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  background: linear-gradient(90deg, #ff8a1f, #ffd27a 50%, #19d9cc);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.pause-menu__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  font: 700 14px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.pause-menu__team--home {
+  color: var(--home-color);
+}
+
+.pause-menu__team--away {
+  color: var(--away-color);
+}
+
+.pause-menu__score {
+  color: #fff;
+  font-weight: 800;
+}
+
+.pause-menu__clock {
+  padding-left: 10px;
+  border-left: 1px solid rgb(255 255 255 / 0.16);
+  color: #9fb4d8;
+  font-weight: 600;
+}
+
+.pause-menu__actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pause-menu__btn {
+  width: 100%;
+  padding: 13px 18px;
+  border: 1px solid #2c3d61;
+  border-radius: 12px;
+  background: rgb(16 24 46 / 0.85);
+  color: #dbe6f7;
+  font: 700 16px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.pause-menu__btn--selected {
+  border-color: rgb(25 217 204 / 0.9);
+  background: rgb(24 38 72 / 0.95);
+  color: #fff;
+  box-shadow: 0 0 18px rgb(25 217 204 / 0.28);
+  transform: scale(1.02);
+}
+
+.pause-menu__btn--primary.pause-menu__btn--selected {
+  border-color: rgb(25 217 204 / 0.95);
+  background: linear-gradient(90deg, #ff8a1f, #19d9cc);
+  color: #05070f;
+  font-weight: 900;
+  box-shadow: 0 0 22px rgb(25 217 204 / 0.42);
+}
+
+.pause-menu__btn:active {
+  transform: scale(0.98);
+}
+
+.pause-menu__help {
+  margin: 4px 0 0;
+  color: #8da4cb;
+  font: 400 12px/1.4 system-ui, sans-serif;
+}
+
+@media (pointer: coarse), (max-width: 720px) {
+  .pause-menu__help {
+    display: none;
+  }
+}

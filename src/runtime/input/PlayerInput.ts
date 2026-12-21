@@ -107,6 +107,24 @@ export class PlayerInput {
     this.stopListening.abort();
   }
 
+  /**
+   * Clears queued presses and syncs currently held gamepad buttons so buttons pressed
+   * in a menu (such as A or Space to resume) do not fire an action on the first match frame.
+   */
+  resetPending(): void {
+    this.heldKeys.clear();
+    this.pressedKeys.clear();
+    this.heldButtons.clear();
+    const pad = this.padIndex === undefined ? undefined : gamepadAt(this.padIndex);
+    if (pad) {
+      pad.buttons.forEach((button, index) => {
+        if (button.pressed) {
+          this.heldButtons.add(index);
+        }
+      });
+    }
+  }
+
   /** Call once per drawn frame. */
   read(): PlayerCommands {
     if (this.touch) {

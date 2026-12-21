@@ -79,8 +79,12 @@ export class SettingsPanel {
     this.root.append(header, actions, this.status, groups);
     parent.append(this.root);
 
-    // Keys typed in the panel must not reach the game.
-    this.root.addEventListener('keydown', (event) => event.stopPropagation());
+    // Keys typed in the panel must not reach the game, except Escape which closes the panel.
+    this.root.addEventListener('keydown', (event) => {
+      if (event.code !== 'Escape') {
+        event.stopPropagation();
+      }
+    });
     store.changed.subscribe((change) => this.refresh(change.groupId, change.key));
   }
 

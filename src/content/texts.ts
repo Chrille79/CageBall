@@ -56,6 +56,17 @@ export const touchTexts = {
   teams: 'Lag',
 } as const;
 
+/** The words on the pause overlay shown when the match is paused. */
+export const pauseTexts = {
+  title: 'PAUS',
+  button: 'Paus',
+  resume: 'Fortsätt',
+  restart: 'Starta om match',
+  teams: 'Byt lag',
+  settings: 'Inställningar',
+  help: 'Välj: spak eller pilar · Bekräfta: A / Enter · Fortsätt: B / Esc / Menu',
+} as const;
+
 /** Short labels for the live keyboard guide shown at the bottom during keyboard play. */
 export const keyHintTexts = {
   moveKey: 'WASD / Pilar',

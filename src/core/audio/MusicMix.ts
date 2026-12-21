@@ -30,7 +30,10 @@ export function nextTrackIndex(current: number, count: number): number {
 }
 
 /** Maps the current match phase to how loud the music should sit in the mix. */
-export function musicMoodFor(phase: MatchPhase): MusicMood {
+export function musicMoodFor(phase: MatchPhase, paused = false): MusicMood {
+  if (paused) {
+    return 'lobby';
+  }
   switch (phase) {
     case MatchPhase.Playing:
       return 'match';

@@ -66,7 +66,8 @@
       #version:empty {
         display: none;
       }
-      #open-settings {
+      #open-settings,
+      #toggle-pause {
         padding: 4px 10px;
         color: #dbe6f7;
         background: rgb(8 12 24 / 0.8);
@@ -74,6 +75,10 @@
         border-radius: 6px;
         font: 13px/1.4 system-ui, sans-serif;
         cursor: pointer;
+      }
+      #toggle-pause.is-paused {
+        border-color: rgb(25 217 204 / 0.85);
+        color: #19d9cc;
       }
       /* The loading screen is written here, so it shows before the game's code has arrived. */
       #loading {
@@ -147,6 +152,7 @@
     <canvas id="game"></canvas>
     <div id="corner">
       <button id="open-settings" type="button" hidden>Inställningar</button>
+      <button id="toggle-pause" type="button" hidden>Paus</button>
       <span id="version"></span>
     </div>
     <p id="status">Startar…</p>

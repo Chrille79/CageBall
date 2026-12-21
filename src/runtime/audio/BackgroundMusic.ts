@@ -51,12 +51,12 @@ export class BackgroundMusic {
   }
 
   /** Call once per drawn frame with real seconds. */
-  update(realDeltaTime: number): void {
+  update(realDeltaTime: number, paused = false): void {
     if (musicFiles.length === 0) {
       return;
     }
 
-    const mood = musicMoodFor(this.match.flow.phase);
+    const mood = musicMoodFor(this.match.flow.phase, paused);
     const gain = this.mix.step(realDeltaTime, mood, {
       masterVolume: this.sound.masterVolume,
       musicVolume: this.music.volume,

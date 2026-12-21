@@ -25,6 +25,11 @@ describe('musicMoodFor', () => {
     expect(musicMoodFor(MatchPhase.HalfTime)).toBe('ducked');
     expect(musicMoodFor(MatchPhase.Finished)).toBe('ducked');
   });
+
+  it('drops to soft lobby volume whenever the match is paused', () => {
+    expect(musicMoodFor(MatchPhase.Playing, true)).toBe('lobby');
+    expect(musicMoodFor(MatchPhase.Celebrating, true)).toBe('lobby');
+  });
 });
 
 describe('musicTargetLevel', () => {
