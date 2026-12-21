@@ -48,6 +48,12 @@ export const palette = {
   skyGround: [0.02, 0.04, 0.1],
   cityGlowA: [0.05, 0.55, 0.6],
   cityGlowB: [0.6, 0.1, 0.5],
+  cityBuilding: [0.04, 0.07, 0.14],
+  cityWindowWarm: [1.5, 1.15, 0.55],
+  cityWindowCool: [0.35, 1.35, 1.4],
+  cityAccentTeal: [0.15, 1.7, 1.6],
+  cityAccentOrange: [1.85, 0.65, 0.12],
+  cityAccentMagenta: [1.65, 0.25, 1.25],
 
   sprintBar: [1.2, 1.1, 0.6],
   sprintBarEmpty: [1.6, 0.15, 0.1],

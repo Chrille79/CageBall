@@ -12,8 +12,10 @@ import {
 import { replayCameraSettings, replaySettings } from './replay';
 import {
   arenaLookSettings,
+  citySettings,
   energyFieldSettings,
   floodlightSettings,
+  graphicsSettings,
   pictureSettings,
   pitchLookSettings,
 } from './look';
@@ -34,6 +36,7 @@ import {
 
 /** Every settings group in the game, in the order the settings panel shows them. */
 export const allSettings: readonly SettingsGroupDef[] = [
+  graphicsSettings,
   matchSettings,
   playerSettings,
   keeperSettings,
@@ -53,6 +56,7 @@ export const allSettings: readonly SettingsGroupDef[] = [
   arenaSettings,
   energyFieldSettings,
   floodlightSettings,
+  citySettings,
   ballLookSettings,
   pitchLookSettings,
   arenaLookSettings,

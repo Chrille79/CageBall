@@ -1,3 +1,10 @@
+import { graphicsTexts } from '../../content/texts';
+import { graphicsSettings } from '../../content/settings/look';
+import {
+  GRAPHICS_QUALITIES,
+  matchGraphicsPreset,
+  type GraphicsQuality,
+} from '../../core/settings/GraphicsQuality';
 import type {
   NumberSettingDef,
   SettingsGroupDef,
@@ -5,6 +12,19 @@ import type {
 } from '../../core/settings/Settings';
 import type { SettingsStorage } from './SettingsStorage';
 import './settingsPanel.css';
+
+export interface GraphicsPresetBar {
+  readonly detected: GraphicsQuality;
+  readonly backendLabel: string;
+  readonly onPick: (quality: GraphicsQuality) => void;
+  readonly onAuto: () => void;
+}
+
+const QUALITY_LABELS: Readonly<Record<GraphicsQuality, string>> = {
+  low: graphicsTexts.low,
+  medium: graphicsTexts.medium,
+  high: graphicsTexts.high,
+};
 
 interface Row {
   readonly definition: NumberSettingDef;
@@ -34,8 +54,14 @@ export class SettingsPanel {
   private readonly root: HTMLElement;
   private readonly status: HTMLElement;
   private readonly rows = new Map<string, Row>();
+  private readonly presetButtons = new Map<GraphicsQuality, HTMLButtonElement>();
 
-  constructor(parent: HTMLElement, store: SettingsStore, storage: SettingsStorage) {
+  constructor(
+    parent: HTMLElement,
+    store: SettingsStore,
+    storage: SettingsStorage,
+    graphicsBar?: GraphicsPresetBar,
+  ) {
     this.store = store;
     this.storage = storage;
 
@@ -76,7 +102,12 @@ export class SettingsPanel {
       groups.append(this.buildGroup(group));
     }
 
-    this.root.append(header, actions, this.status, groups);
+    const parts: HTMLElement[] = [header, actions];
+    if (graphicsBar) {
+      parts.push(this.buildGraphicsBar(graphicsBar));
+    }
+    parts.push(this.status, groups);
+    this.root.append(...parts);
     parent.append(this.root);
 
     // Keys typed in the panel must not reach the game, except Escape which closes the panel.
@@ -85,7 +116,13 @@ export class SettingsPanel {
         event.stopPropagation();
       }
     });
-    store.changed.subscribe((change) => this.refresh(change.groupId, change.key));
+    store.changed.subscribe((change) => {
+      this.refresh(change.groupId, change.key);
+      if (change.groupId === graphicsSettings.id) {
+        this.refreshGraphicsButtons();
+      }
+    });
+    this.refreshGraphicsButtons();
   }
 
   get isOpen(): boolean {
@@ -95,6 +132,53 @@ export class SettingsPanel {
   /** Opens or closes the panel. Without a value it switches. */
   toggle(open = this.root.hidden): void {
     this.root.hidden = !open;
+  }
+
+  private buildGraphicsBar(bar: GraphicsPresetBar): HTMLElement {
+    const box = element('div', 'settings-panel__graphics');
+    const row = element('div', 'settings-panel__preset-row');
+    row.append(element('span', 'settings-panel__preset-label', `${graphicsTexts.label}:`));
+
+    for (const quality of GRAPHICS_QUALITIES) {
+      const btn = element('button', 'settings-panel__preset-btn', QUALITY_LABELS[quality]);
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        bar.onPick(quality);
+        this.say(`Grafik satt till ${QUALITY_LABELS[quality]}.`);
+      });
+      this.presetButtons.set(quality, btn);
+      row.append(btn);
+    }
+
+    const autoBtn = element('button', 'settings-panel__preset-btn', graphicsTexts.auto);
+    autoBtn.type = 'button';
+    autoBtn.title = 'Väljer grafiknivå automatiskt efter datorn.';
+    autoBtn.addEventListener('click', () => {
+      bar.onAuto();
+      this.say(`Grafik satt automatiskt till ${QUALITY_LABELS[bar.detected]}.`);
+    });
+    row.append(autoBtn);
+
+    const detected = element(
+      'p',
+      'settings-panel__detected',
+      graphicsTexts.detected
+        .replace('{quality}', QUALITY_LABELS[bar.detected])
+        .replace('{backend}', bar.backendLabel),
+    );
+    box.append(row, detected);
+    return box;
+  }
+
+  private refreshGraphicsButtons(): void {
+    if (this.presetButtons.size === 0) {
+      return;
+    }
+    const active = matchGraphicsPreset(this.store.values(graphicsSettings));
+    for (const [quality, btn] of this.presetButtons) {
+      btn.classList.toggle('settings-panel__preset-btn--active', quality === active);
+      btn.setAttribute('aria-pressed', quality === active ? 'true' : 'false');
+    }
   }
 
   private buildGroup(group: SettingsGroupDef): HTMLElement {

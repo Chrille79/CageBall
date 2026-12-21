@@ -1,5 +1,76 @@
 import { defineSettings } from '../../core/settings/Settings';
 
+/** Performance and visual quality switches. Presets (Low/Medium/High) adjust these together. */
+export const graphicsSettings = defineSettings('graphics', 'Grafik och prestanda', {
+  resolutionScale: {
+    label: 'Upplösning',
+    description:
+      'Max skärmskala för bilden. Lägre värde (t.ex. 1) gör spelet mycket snabbare på svagare datorer och 4K-skärmar.',
+    min: 0.5,
+    max: 2,
+    default: 2,
+    step: 0.25,
+  },
+  shadows: {
+    label: 'Skuggkvalitet',
+    description: '0 = inga skuggor, 1 = enkla (snabbast), 2 = medel, 3 = knivskarpa.',
+    min: 0,
+    max: 3,
+    default: 3,
+    step: 1,
+  },
+  bloom: {
+    label: 'Sken (bloom)',
+    description:
+      'Slår på eller av efterbearbetningen som ger sken runt starka ljus. 0 = av (sparar mycket grafikkraft), 1 = på.',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 1,
+  },
+  floodlights: {
+    label: 'Strålkastarmaster',
+    description: '0 = av, 1 = bara master, 2 = master och mjuka ljuskäglor.',
+    min: 0,
+    max: 2,
+    default: 2,
+    step: 1,
+  },
+  particles: {
+    label: 'Partiklar och målexplosion',
+    description: '0 = helt av, 1 = lättare effekter utan grässtänk, 2 = fulla partiklar och grässtänk.',
+    min: 0,
+    max: 2,
+    default: 2,
+    step: 1,
+  },
+  ballTrail: {
+    label: 'Bollspår',
+    description: 'Om bollen får en glödande svans vid snabba skott och passningar. 0 = av, 1 = på.',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 1,
+  },
+  grassDetail: {
+    label: 'Detaljerat gräs',
+    description:
+      'Slår på grässtruktur, färgskiftningar, slitage och kvällskontrast. 0 = enkelt, snabbt gräs, 1 = fullt gräs.',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 1,
+  },
+  city: {
+    label: 'Nattstad runt buren',
+    description: 'Visar skyskrapor med glödande fönster och skyltar runt arenan. 0 = av (snabbast), 1 = på.',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 1,
+  },
+});
+
 /** How the grass and its painted lines look. */
 export const pitchLookSettings = defineSettings('pitchLook', 'Planen – utseende', {
   checkerSize: {
@@ -521,5 +592,33 @@ export const floodlightSettings = defineSettings('floodlights', 'Strålkastarmas
     max: 6,
     default: 2.4,
     step: 0.1,
+  },
+});
+
+/** The futuristic night city skyline around the floating arena. */
+export const citySettings = defineSettings('city', 'Nattstad', {
+  windowGlow: {
+    label: 'Fönstrens lyskraft',
+    description: 'Hur starkt fönstren på skyskraporna lyser i natten. 0 = mörka silhuetter.',
+    min: 0,
+    max: 3,
+    default: 1.15,
+    step: 0.05,
+  },
+  accentGlow: {
+    label: 'Skyltarnas lyskraft',
+    description: 'Hur starkt de glödande listerna och skyltarna på skyskraporna lyser.',
+    min: 0,
+    max: 4,
+    default: 1.7,
+    step: 0.1,
+  },
+  fogBlend: {
+    label: 'Nattdimma på staden',
+    description: 'Hur mycket skyskraporna längst bort tonar in i den blå natthimlen.',
+    min: 0,
+    max: 1,
+    default: 0.55,
+    step: 0.05,
   },
 });

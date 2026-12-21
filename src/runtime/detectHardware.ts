@@ -1,0 +1,84 @@
+import {
+  detectGraphicsQuality,
+  type GraphicsQuality,
+  type HardwareHints,
+} from '../core/settings/GraphicsQuality';
+import type { RendererBackend } from './createRenderer';
+import { hasTouchScreen } from './input/InputDevice';
+
+interface WebGpuAdapterInfo {
+  readonly vendor?: string;
+  readonly architecture?: string;
+  readonly device?: string;
+  readonly description?: string;
+}
+
+interface WebGpuAdapter {
+  readonly info?: WebGpuAdapterInfo;
+  readonly isFallbackAdapter?: boolean;
+}
+
+interface NavigatorMemory {
+  readonly deviceMemory?: number;
+}
+
+/**
+ * Inspects best-effort browser hardware signals (GPU adapter, backend, CPU cores, RAM and
+ * mobile touch screen) and picks a sensible starting graphics quality ('low', 'medium' or 'high').
+ */
+export async function detectStartupGraphicsQuality(
+  backend: RendererBackend,
+): Promise<GraphicsQuality> {
+  const nav = navigator as Navigator & NavigatorMemory;
+  const gpu = (nav as { gpu?: { requestAdapter(): Promise<WebGpuAdapter | null> } }).gpu;
+  const isMobile =
+    hasTouchScreen() && Math.min(window.screen.width, window.screen.height) <= 900;
+
+  let gpuName: string | undefined;
+  let isFallbackAdapter = false;
+
+  if (backend === 'webgpu' && gpu) {
+    try {
+      const adapter = await gpu.requestAdapter();
+      if (adapter) {
+        isFallbackAdapter = adapter.isFallbackAdapter === true;
+        const info = adapter.info;
+        if (info) {
+          gpuName = [info.vendor, info.architecture, info.device, info.description]
+            .filter(Boolean)
+            .join(' ');
+        }
+      }
+    } catch {
+      // Adapter probing blocked by privacy settings; continue with other signals.
+    }
+  } else if (backend === 'webgl') {
+    gpuName = probeWebGlRendererName();
+  }
+
+  const hints: HardwareHints = {
+    backend,
+    isFallbackAdapter,
+    gpuName,
+    cores: navigator.hardwareConcurrency,
+    memoryGb: nav.deviceMemory,
+    isMobile,
+  };
+  return detectGraphicsQuality(hints);
+}
+
+function probeWebGlRendererName(): string | undefined {
+  try {
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl2') ?? probe.getContext('webgl');
+    if (!gl) {
+      return undefined;
+    }
+    const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : undefined;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return typeof renderer === 'string' ? renderer : undefined;
+  } catch {
+    return undefined;
+  }
+}

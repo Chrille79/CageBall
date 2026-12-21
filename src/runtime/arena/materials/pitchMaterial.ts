@@ -71,6 +71,7 @@ function valueNoise(p: Node<'vec2'>): Node<'float'> {
 export function createPitchMaterial(
   look: Record<PitchLookKey, NumberUniform>,
   pitchContrast: NumberUniform,
+  grassDetail: NumberUniform,
 ): PitchMaterial {
   const halfSize = uniform(new Vector2(32, 16));
   const cornerRadius = uniform(4);
@@ -87,6 +88,12 @@ export function createPitchMaterial(
   const grassMid = mix(grassA, grassB, float(0.5));
   const checkerGrass = mix(grassA, grassB, checker);
   const baseGrass = mix(grassMid, checkerGrass, look.checkerContrast);
+
+  const detail = saturate(grassDetail);
+  const grainAmount = look.grassTexture.mul(detail);
+  const variationAmount = look.grassVariation.mul(detail);
+  const wearAmount = look.pitchWear.mul(detail);
+  const contrastAmount = pitchContrast.mul(detail);
 
   // Fine brushed grass blades aligned with each square's mowing direction, fading out with
   // pixel footprint so distant turf never shimmers.
@@ -110,10 +117,10 @@ export function createPitchMaterial(
   const goalWear = float(1).sub(smoothstep(float(1.4), float(4.8), length(goalBoxCenter)));
   const centerWear = float(1).sub(smoothstep(float(0.5), float(2.6), length(p)));
   const wearPattern = float(0.45).add(smoothstep(float(0.22), float(0.78), macroB).mul(0.75));
-  const wear = saturate(max(goalWear, centerWear.mul(0.8)).mul(wearPattern).mul(look.pitchWear));
+  const wear = saturate(max(goalWear, centerWear.mul(0.8)).mul(wearPattern).mul(wearAmount));
 
-  const grainTone = float(1).add(grain.sub(0.5).mul(0.38).mul(detailFade).mul(look.grassTexture));
-  const patchTone = float(1).add(patch.sub(0.5).mul(0.42).mul(look.grassVariation));
+  const grainTone = float(1).add(grain.sub(0.5).mul(0.38).mul(detailFade).mul(grainAmount));
+  const patchTone = float(1).add(patch.sub(0.5).mul(0.42).mul(variationAmount));
   const warmShift = mix(
     vec3(0.76, 0.96, 0.96),
     vec3(1.24, 1.1, 0.74),
@@ -122,7 +129,7 @@ export function createPitchMaterial(
   const tintedGrass = baseGrass
     .mul(grainTone)
     .mul(patchTone)
-    .mul(mix(vec3(1, 1, 1), warmShift, saturate(look.grassVariation.mul(0.85))));
+    .mul(mix(vec3(1, 1, 1), warmShift, saturate(variationAmount.mul(0.85))));
   const wornTurfColor = color(surfaceColor([0.44, 0.36, 0.2]));
   const grass = mix(tintedGrass, wornTurfColor.mul(grainTone), wear.mul(0.85));
 
@@ -162,15 +169,15 @@ export function createPitchMaterial(
   // softly into deeper, cooler emerald towards the boards and corners without ever blooming lines.
   const normPos = p.div(max(halfSize, vec2(1, 1)));
   const edgeFalloff = smoothstep(float(0.35), float(1.35), length(vec2(normPos.x.mul(0.85), normPos.y)));
-  const pool = float(1).sub(edgeFalloff.mul(pitchContrast).mul(0.48));
+  const pool = float(1).sub(edgeFalloff.mul(contrastAmount).mul(0.48));
   const tint = mix(
     vec3(1, 1, 1),
     mix(vec3(0.76, 0.9, 1.12), vec3(1.12, 1.04, 0.9), float(1).sub(edgeFalloff)),
-    pitchContrast,
+    contrastAmount,
   );
   const litGrass = grass.mul(pool).mul(tint);
   // Let a hint of the grass grain show through painted lines so they sit on the turf, not above it.
-  const chalkTexture = float(1).sub(float(0.12).mul(detailFade).mul(look.grassTexture).mul(float(1).sub(grain)));
+  const chalkTexture = float(1).sub(float(0.12).mul(detailFade).mul(grainAmount).mul(float(1).sub(grain)));
   const litLine = color(surfaceColor(palette.pitchLine))
     .mul(chalkTexture)
     .mul(mix(float(1), pool, float(0.45)));
@@ -181,7 +188,7 @@ export function createPitchMaterial(
   // Alternating mowing stripes catch the light with subtly different sheen.
   const stripeRoughness = mix(float(0.88), mix(float(0.83), float(0.93), checker), saturate(look.checkerContrast));
   const mowRoughness = stripeRoughness.add(
-    grain.sub(0.5).mul(0.08).mul(detailFade).mul(look.grassTexture),
+    grain.sub(0.5).mul(0.08).mul(detailFade).mul(grainAmount),
   );
   material.roughnessNode = mix(float(0.45), saturate(mowRoughness), inside);
 

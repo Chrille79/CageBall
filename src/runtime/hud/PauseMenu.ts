@@ -1,6 +1,7 @@
-import { pauseTexts } from '../../content/texts';
+import { graphicsTexts, pauseTexts } from '../../content/texts';
 import { formatClock } from '../../core/hud/Clock';
 import { PauseMenuState } from '../../core/hud/PauseMenuState';
+import type { GraphicsQuality } from '../../core/settings/GraphicsQuality';
 import { Team } from '../../core/Team';
 import { GamepadButton } from '../input/ButtonInput';
 import type { Match } from '../match/Match';
@@ -17,6 +18,8 @@ export interface PauseMenuActions {
   readonly onResume: () => void;
   readonly onRestart: () => void;
   readonly onOpenTeams: () => void;
+  readonly onCycleGraphics: () => void;
+  readonly getGraphicsQuality: () => GraphicsQuality | undefined;
   readonly onToggleSettings: () => void;
 }
 
@@ -34,6 +37,8 @@ export class PauseMenu {
   private readonly awayName: HTMLElement;
   private readonly clock: HTMLElement;
   private readonly buttons: HTMLButtonElement[];
+  private readonly graphicsButton: HTMLButtonElement;
+  private readonly getGraphicsQuality: () => GraphicsQuality | undefined;
   private readonly handlers: readonly (() => void)[];
   private readonly padHeld = new Map<number, Set<string>>();
   private blocked = false;
@@ -45,11 +50,19 @@ export class PauseMenu {
     actions: PauseMenuActions,
   ) {
     this.match = match;
+    this.getGraphicsQuality = actions.getGraphicsQuality;
 
     const items: readonly { readonly label: string; readonly run: () => void }[] = [
       { label: pauseTexts.resume, run: actions.onResume },
       { label: pauseTexts.restart, run: actions.onRestart },
       { label: pauseTexts.teams, run: actions.onOpenTeams },
+      {
+        label: pauseTexts.graphicsPrefix,
+        run: () => {
+          actions.onCycleGraphics();
+          this.refreshGraphicsLabel();
+        },
+      },
       { label: pauseTexts.settings, run: actions.onToggleSettings },
     ];
     this.state = new PauseMenuState(items.length);
@@ -103,6 +116,8 @@ export class PauseMenu {
       list.append(button);
       return button;
     });
+    this.graphicsButton = this.buttons[3]!;
+    this.refreshGraphicsLabel();
 
     const help = document.createElement('p');
     help.className = 'pause-menu__help';
@@ -156,6 +171,7 @@ export class PauseMenu {
 
   show(): void {
     this.refreshSummary();
+    this.refreshGraphicsLabel();
     this.state.show();
     this.root.hidden = false;
     // Snapshot held gamepad buttons so opening the menu does not also trigger an action.
@@ -178,6 +194,19 @@ export class PauseMenu {
 
   private activateSelected(): void {
     this.handlers[this.state.selectedIndex]?.();
+  }
+
+  private refreshGraphicsLabel(): void {
+    const quality = this.getGraphicsQuality();
+    const label =
+      quality === 'low'
+        ? graphicsTexts.low
+        : quality === 'medium'
+          ? graphicsTexts.medium
+          : quality === 'high'
+            ? graphicsTexts.high
+            : graphicsTexts.custom;
+    this.graphicsButton.textContent = `${pauseTexts.graphicsPrefix}: ${label}`;
   }
 
   private refreshSummary(): void {

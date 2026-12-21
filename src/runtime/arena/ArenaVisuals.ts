@@ -14,6 +14,7 @@ import {
   arenaLookSettings,
   energyFieldSettings,
   floodlightSettings,
+  graphicsSettings,
   pitchLookSettings,
 } from '../../content/settings/look';
 import type { ArenaDimensions } from '../../core/arena/ArenaDimensions';
@@ -67,9 +68,11 @@ export class ArenaVisuals {
     this.group.name = 'Arena';
 
     const floodlights = settingUniforms(settings, floodlightSettings);
+    const graphics = settingUniforms(settings, graphicsSettings);
     this.pitch = createPitchMaterial(
       settingUniforms(settings, pitchLookSettings),
       floodlights.pitchContrast,
+      graphics.grassDetail,
     );
     this.board = new MeshStandardMaterial({
       color: surfaceColor(palette.board),

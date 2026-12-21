@@ -15,6 +15,7 @@ import {
 } from 'three/webgpu';
 import { palette, type Rgb } from '../../content/palette';
 import { particleSettings } from '../../content/settings/effects';
+import { graphicsSettings } from '../../content/settings/look';
 import { goalExplosionPush, ParticleSystem } from '../../core/effects/ParticleSystem';
 import { attackDirectionOf } from '../../core/match/MatchFlow';
 import type { Vec3 } from '../../core/math/Vec3';
@@ -59,6 +60,7 @@ export class ArenaParticles {
   readonly goalExploded = new Signal<GoalExplosionEvent>();
 
   private readonly feel;
+  private readonly graphics;
   private readonly match: Match;
   private readonly ball: Ball;
   private readonly system = new ParticleSystem(MAX_PARTICLES, 9001);
@@ -75,6 +77,7 @@ export class ArenaParticles {
 
   constructor(settings: SettingsStore, match: Match, ball: Ball) {
     this.feel = settings.values(particleSettings);
+    this.graphics = settings.values(graphicsSettings);
     this.match = match;
     this.ball = ball;
     this.group.name = 'Arena Particles';
@@ -148,7 +151,8 @@ export class ArenaParticles {
 
   /** Fires a goal explosion visual burst at `origin` spraying into the pitch along `inwardX`. */
   triggerGoalExplosion(origin: Vec3, inwardX: number, teamColor: Rgb, applyPush = false): void {
-    const scale = this.feel.strength * this.feel.goalExplosionSize;
+    const qualityScale = this.particleScale();
+    const scale = this.feel.strength * this.feel.goalExplosionSize * qualityScale;
     if (scale > 0.01) {
       const burstColor: Rgb = [teamColor[0] * 1.4, teamColor[1] * 1.4, teamColor[2] * 1.4];
       // Main blast of team-colored energy shards shooting out of the goal mouth.
@@ -217,7 +221,7 @@ export class ArenaParticles {
 
   /** Emits energy-field bounce sparks at `point` (also called during goal replays). */
   triggerFieldSparks(point: Vec3, strength: number): void {
-    const scale = this.feel.strength * this.feel.sparks;
+    const scale = this.feel.strength * this.feel.sparks * this.particleScale();
     if (scale <= 0.01 || strength <= 0.08) {
       return;
     }
@@ -250,6 +254,12 @@ export class ArenaParticles {
 
   /** Advances particles and shockwave by `deltaTime` seconds (in game time or replay time). */
   update(deltaTime: number, emitLiveDust = true): void {
+    if (this.graphics.particles < 0.5) {
+      if (this.system.count > 0 || this.shockwaveAge < SHOCKWAVE_DURATION) {
+        this.clear();
+      }
+      return;
+    }
     if (deltaTime > 0) {
       if (emitLiveDust) {
         this.emitSprintDust(deltaTime);
@@ -284,7 +294,7 @@ export class ArenaParticles {
     });
 
     this.match.saved.subscribe((keeper) => {
-      const scale = this.feel.strength * this.feel.sparks;
+      const scale = this.feel.strength * this.feel.sparks * this.particleScale();
       if (scale <= 0.01) {
         return;
       }
@@ -314,7 +324,7 @@ export class ArenaParticles {
       const teamColor = this.match.teamOf(player.team).color;
 
       player.shotFired.subscribe((charged) => {
-        const scale = this.feel.strength * this.feel.sparks;
+        const scale = this.feel.strength * this.feel.sparks * this.particleScale();
         if (scale <= 0.01 || charged < 0.15) {
           return;
         }
@@ -341,7 +351,7 @@ export class ArenaParticles {
       });
 
       player.logic.bicycleKicked.subscribe(() => {
-        const scale = this.feel.strength * this.feel.sparks;
+        const scale = this.feel.strength * this.feel.sparks * this.particleScale();
         if (scale <= 0.01) {
           return;
         }
@@ -367,7 +377,7 @@ export class ArenaParticles {
       });
 
       player.logic.tackled.subscribe(() => {
-        const scale = this.feel.strength * this.feel.sparks;
+        const scale = this.feel.strength * this.feel.sparks * this.particleScale();
         if (scale <= 0.01) {
           return;
         }
@@ -394,6 +404,9 @@ export class ArenaParticles {
       });
 
       const emitDustBurst = (count: number): void => {
+        if (this.graphics.particles < 1.5) {
+          return;
+        }
         const scale = this.feel.strength * this.feel.turfDust;
         if (scale <= 0.01) {
           return;
@@ -425,6 +438,9 @@ export class ArenaParticles {
   }
 
   private emitSprintDust(deltaTime: number): void {
+    if (this.graphics.particles < 1.5) {
+      return;
+    }
     const scale = this.feel.strength * this.feel.turfDust;
     if (scale <= 0.01 || !this.match.inPlay) {
       return;
@@ -462,6 +478,13 @@ export class ArenaParticles {
         spawnRadius: 0.25,
       });
     }
+  }
+
+  private particleScale(): number {
+    const mode = Math.round(this.graphics.particles);
+    if (mode <= 0) return 0;
+    if (mode === 1) return 0.45;
+    return 1;
   }
 
   private syncInstancedMesh(): void {

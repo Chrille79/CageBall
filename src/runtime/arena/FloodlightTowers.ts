@@ -8,7 +8,7 @@ import {
   type BufferGeometry,
 } from 'three/webgpu';
 import { palette } from '../../content/palette';
-import { arenaLookSettings, floodlightSettings } from '../../content/settings/look';
+import { arenaLookSettings, floodlightSettings, graphicsSettings } from '../../content/settings/look';
 import type { ArenaDimensions } from '../../core/arena/ArenaDimensions';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { glowColor, settingUniforms, surfaceColor } from '../settings/settingUniforms';
@@ -27,6 +27,7 @@ export class FloodlightTowers {
 
   private readonly arenaLook;
   private readonly look;
+  private readonly graphics;
   private readonly steelMaterial: MeshStandardMaterial;
   private readonly headMaterial: MeshStandardMaterial;
   private readonly lampMaterial: MeshStandardMaterial;
@@ -40,6 +41,7 @@ export class FloodlightTowers {
   constructor(settings: SettingsStore) {
     this.arenaLook = settings.values(arenaLookSettings);
     this.look = settings.values(floodlightSettings);
+    this.graphics = settings.values(graphicsSettings);
     this.group.name = 'Floodlight Towers';
 
     this.steelMaterial = new MeshStandardMaterial({
@@ -84,6 +86,8 @@ export class FloodlightTowers {
       ) {
         this.applyGlow();
       } else if (change.groupId === arenaLookSettings.id && change.key === 'panelGlow') {
+        this.applyGlow();
+      } else if (change.groupId === graphicsSettings.id && change.key === 'floodlights') {
         this.applyGlow();
       }
     });
@@ -197,11 +201,13 @@ export class FloodlightTowers {
   }
 
   private applyGlow(): void {
+    const mode = Math.round(this.graphics.floodlights);
+    this.group.visible = mode >= 1;
     this.lampMaterial.emissiveIntensity = this.look.lampGlow;
     const panelGlow = this.arenaLook.panelGlow;
     this.accentOrange.emissiveIntensity = panelGlow;
     this.accentTeal.emissiveIntensity = panelGlow;
-    const showCones = this.look.beamIntensity > 0.001;
+    const showCones = mode >= 2 && this.look.beamIntensity > 0.001;
     for (const cone of this.cones) {
       cone.visible = showCones;
     }

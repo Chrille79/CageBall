@@ -63,8 +63,21 @@ export const pauseTexts = {
   resume: 'Fortsätt',
   restart: 'Starta om match',
   teams: 'Byt lag',
+  graphicsPrefix: 'Grafik',
   settings: 'Inställningar',
   help: 'Välj: spak eller pilar · Bekräfta: A / Enter · Fortsätt: B / Esc / Menu',
+} as const;
+
+/** Labels for the quick graphics quality presets. */
+export const graphicsTexts = {
+  label: 'Grafik',
+  low: 'Låg',
+  medium: 'Medium',
+  high: 'Hög',
+  custom: 'Anpassad',
+  auto: 'Auto',
+  /** `{quality}` is Låg/Medium/Hög, `{backend}` is WebGPU/WebGL. */
+  detected: 'Auto: {quality} ({backend})',
 } as const;
 
 /** Short labels for the live keyboard guide shown at the bottom during keyboard play. */

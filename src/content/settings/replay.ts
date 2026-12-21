@@ -62,8 +62,8 @@ export const replaySettings = defineSettings('replay', 'Repris', {
     label: 'Svepets längd',
     description: 'Hur många sekunder det tar för reprisskylten att svepa över skärmen.',
     min: 0.2,
-    max: 2,
-    default: 0.6,
+    max: 3,
+    default: 1.15,
     step: 0.05,
   },
 });

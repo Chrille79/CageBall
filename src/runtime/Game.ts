@@ -6,9 +6,16 @@ import {
   arenaLookSettings,
   energyFieldSettings,
   floodlightSettings,
+  graphicsSettings,
   pictureSettings,
 } from '../content/settings/look';
 import type { LoadProgress } from '../core/loading/LoadProgress';
+import {
+  GRAPHICS_PRESETS,
+  matchGraphicsPreset,
+  nextGraphicsQuality,
+  type GraphicsQuality,
+} from '../core/settings/GraphicsQuality';
 import { SettingsStore } from '../core/settings/Settings';
 import { MatchPhase } from '../core/match/MatchFlow';
 import { Signal } from '../core/Signal';
@@ -33,9 +40,10 @@ import { PauseMenu } from './hud/PauseMenu';
 import { TeamSelect } from './hud/TeamSelect';
 import { Match } from './match/Match';
 import { createRenderer, type RendererBackend } from './createRenderer';
+import { detectStartupGraphicsQuality } from './detectHardware';
 import { ButtonInput, GamepadButton } from './input/ButtonInput';
 import { GamepadRumble } from './input/GamepadRumble';
-import { hasTouchScreen, KEYBOARD, TOUCH } from './input/InputDevice';
+import { KEYBOARD, TOUCH } from './input/InputDevice';
 import { PlayerInput } from './input/PlayerInput';
 import { TouchControls } from './input/TouchControls';
 import { PhysicsWorld } from './physics/PhysicsWorld';
@@ -44,6 +52,7 @@ import { HumanController } from './players/HumanController';
 import { ControlMarker } from './players/ControlMarker';
 import { PassIndicator } from './players/PassIndicator';
 import { ShotIndicator } from './players/ShotIndicator';
+import { CitySkyline } from './scene/CitySkyline';
 import { Lighting } from './scene/Lighting';
 import { NightSky } from './scene/NightSky';
 import { Picture } from './scene/Picture';
@@ -56,6 +65,9 @@ const MAX_FRAME_TIME = 0.1;
 
 /** The game is made for up to this many people on the same sofa. */
 const MAX_PEOPLE = 4;
+
+/** Saved quick graphics preset ('low' | 'medium' | 'high'), separate from manual tuning saves. */
+const GRAPHICS_STORAGE_KEY = 'cageball.graphics';
 
 export interface GameHandle {
   readonly backend: RendererBackend;
@@ -108,6 +120,37 @@ export async function startGame(
   ]);
   renderer.shadowMap.enabled = true;
 
+  const detectedQuality = await detectStartupGraphicsQuality(backend);
+  const applyGraphicsPreset = (quality: GraphicsQuality, persist: boolean): void => {
+    const profile = GRAPHICS_PRESETS[quality];
+    for (const [key, value] of Object.entries(profile)) {
+      settings.set(graphicsSettings.id, key, value);
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(GRAPHICS_STORAGE_KEY, quality);
+      } catch {
+        // Ignore storage restrictions.
+      }
+    }
+  };
+
+  // Apply saved quick preset, or auto-detected quality if the user has not saved custom graphics.
+  const hasManualGraphics = Object.hasOwn(settings.overrides(), graphicsSettings.id);
+  let savedPreset: GraphicsQuality | undefined;
+  try {
+    const raw = localStorage.getItem(GRAPHICS_STORAGE_KEY);
+    if (raw === 'low' || raw === 'medium' || raw === 'high') {
+      savedPreset = raw;
+    }
+  } catch {
+    // Ignore storage restrictions.
+  }
+  if (!hasManualGraphics) {
+    applyGraphicsPreset(savedPreset ?? detectedQuality, false);
+  }
+  const graphics = settings.values(graphicsSettings);
+
   const scene = new Scene();
   const fieldEffects = new EnergyFieldEffects(settings);
   const colliders = new ArenaColliders(physics);
@@ -116,9 +159,10 @@ export async function startGame(
   const ball = new Ball(settings, physics, (handle) => colliders.surfaceOf(handle));
   const camera = new MatchCamera(settings, ball);
   const sky = new NightSky(settingUniforms(settings, pictureSettings));
+  const city = new CitySkyline(settings);
   const lighting = new Lighting(settings);
   const picture = new Picture(settings, renderer, scene, camera.camera);
-  scene.add(sky.mesh, lighting.group, visuals.group, towers.group, ball.mesh);
+  scene.add(sky.mesh, city.group, lighting.group, visuals.group, towers.group, ball.mesh);
 
   // Both teams, with the computer steering everyone the person does not.
   const match = new Match(settings, physics, ball, characters);
@@ -226,7 +270,19 @@ export async function startGame(
   const hud = new MatchHud(overlay, settings, match, camera.camera, openTeamSelect);
   const keyHints = new KeyHints(overlay);
   const teamSelect = new TeamSelect(overlay, window, match, MAX_PEOPLE, startMatch);
-  const panel = new SettingsPanel(overlay, settings, storage);
+  const panel = new SettingsPanel(overlay, settings, storage, {
+    detected: detectedQuality,
+    backendLabel: backend === 'webgpu' ? 'WebGPU' : 'WebGL',
+    onPick: (quality) => applyGraphicsPreset(quality, true),
+    onAuto: () => {
+      try {
+        localStorage.removeItem(GRAPHICS_STORAGE_KEY);
+      } catch {
+        // Ignore storage restrictions.
+      }
+      applyGraphicsPreset(detectedQuality, false);
+    },
+  });
   const pauseMenu = new PauseMenu(overlay, window, match, {
     onResume: () => {
       panel.toggle(false);
@@ -239,6 +295,11 @@ export async function startGame(
       pauseChanged.emit();
     },
     onOpenTeams: () => openTeamSelect(),
+    onCycleGraphics: () => {
+      const next = nextGraphicsQuality(matchGraphicsPreset(graphics));
+      applyGraphicsPreset(next, true);
+    },
+    getGraphicsQuality: () => matchGraphicsPreset(graphics),
     onToggleSettings: () => panel.toggle(),
   });
   const touchControls = new TouchControls(overlay, {
@@ -291,11 +352,13 @@ export async function startGame(
   let collidersAreStale = true;
   let visualsAreStale = true;
   let towersAreStale = true;
+  let cityIsStale = true;
   settings.changed.subscribe(({ groupId, key }) => {
     if (groupId === arenaSettings.id) {
       collidersAreStale = true;
       visualsAreStale = true;
       towersAreStale = true;
+      cityIsStale = true;
     } else if (groupId === arenaLookSettings.id) {
       visualsAreStale = true;
       if (key === 'boardThickness' || key === 'platformMargin') {
@@ -311,7 +374,7 @@ export async function startGame(
     }
   });
   const rebuildArena = (): void => {
-    if (!collidersAreStale && !visualsAreStale && !towersAreStale) {
+    if (!collidersAreStale && !visualsAreStale && !towersAreStale && !cityIsStale) {
       return;
     }
 
@@ -325,9 +388,13 @@ export async function startGame(
     if (towersAreStale) {
       towers.rebuild(dimensions);
     }
+    if (cityIsStale) {
+      city.rebuild(dimensions);
+    }
     collidersAreStale = false;
     visualsAreStale = false;
     towersAreStale = false;
+    cityIsStale = false;
   };
 
   const input = new ButtonInput(window);
@@ -390,14 +457,18 @@ export async function startGame(
   input.bind({ keys: ['KeyP'], onPress: () => panel.toggle() });
   input.bind({ keys: ['KeyT'], onPress: () => !paused && !teamSelect.open && openTeamSelect() });
 
-  const maxPixelRatio = hasTouchScreen() ? 1.5 : 2;
   const resize = (): void => {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, graphics.resolutionScale));
     renderer.setSize(width, height, false);
     camera.setAspect(width / height);
   };
+  settings.changed.subscribe((change) => {
+    if (change.groupId === graphicsSettings.id && change.key === 'resolutionScale') {
+      resize();
+    }
+  });
   window.addEventListener('resize', resize);
   resize();
 

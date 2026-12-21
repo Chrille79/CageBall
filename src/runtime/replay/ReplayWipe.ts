@@ -89,10 +89,10 @@ export class ReplayWipe {
   }
 
   private place(): void {
-    // Fast at both ends and calm in the middle, where it covers the screen.
+    // Snaps in fast, lingers smoothly across the middle so "REPRIS" is easy to read, then snaps out.
     const p = this.progress;
     const centered = p * 2 - 1;
-    const eased = Math.sign(centered) * Math.abs(centered) ** 1.6;
+    const eased = Math.sign(centered) * Math.abs(centered) ** 3.2;
     this.panel.style.transform = `translateX(${eased * 150}vw) skewX(-18deg)`;
   }
 }

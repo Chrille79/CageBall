@@ -10,6 +10,7 @@ import {
 import { abs, attribute, color, float, mix, saturate, smoothstep, uv } from 'three/tsl';
 import { palette, type Rgb } from '../../content/palette';
 import { ballTrailSettings } from '../../content/settings/effects';
+import { graphicsSettings } from '../../content/settings/look';
 import { BallTrailHistory, ribbonSide } from '../../core/effects/BallTrail';
 import type { Vec3 } from '../../core/math/Vec3';
 import type { SettingsStore } from '../../core/settings/Settings';
@@ -52,6 +53,7 @@ export class BallTrail {
   readonly styled = new Signal<BallTrailStyle>();
 
   private readonly feel;
+  private readonly graphics;
   private readonly ball: Ball;
   private readonly history = new BallTrailHistory(MAX_SAMPLES, MIN_SPACING, TELEPORT_DISTANCE);
   private readonly geometry: BufferGeometry;
@@ -66,6 +68,7 @@ export class BallTrail {
 
   constructor(settings: SettingsStore, match: Match, ball: Ball) {
     this.feel = settings.values(ballTrailSettings);
+    this.graphics = settings.values(graphicsSettings);
     this.ball = ball;
 
     const maxVertices = MAX_SAMPLES * 2;
@@ -145,7 +148,7 @@ export class BallTrail {
    * `gameDeltaTime` is how far game time moved this frame (including slow motion or replay rate).
    */
   update(gameDeltaTime: number, cameraPosition: Vector3, allowHoldCool = true): void {
-    if (this.feel.glow <= 0) {
+    if (this.feel.glow <= 0 || this.graphics.ballTrail < 0.5) {
       this.mesh.visible = false;
       this.geometry.setDrawRange(0, 0);
       return;

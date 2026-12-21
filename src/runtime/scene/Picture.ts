@@ -7,20 +7,29 @@ import {
 } from 'three/webgpu';
 import { pass } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { pictureSettings } from '../../content/settings/look';
+import { graphicsSettings, pictureSettings } from '../../content/settings/look';
 import type { SettingsStore } from '../../core/settings/Settings';
 
 /**
  * Draws the scene and adds the finish on top: a glow around bright lights (bloom)
- * and film-like handling of very bright colors.
+ * and film-like handling of very bright colors. Skips the bloom pass altogether when
+ * bloom is turned off in graphics settings.
  */
 export class Picture {
+  private readonly renderer: WebGPURenderer;
+  private readonly scene: Scene;
+  private readonly camera: Camera;
+  private readonly graphics;
   private readonly pipeline: RenderPipeline;
   private readonly apply: () => void;
   private brightness = 1;
   private extraGlow = 0;
 
   constructor(settings: SettingsStore, renderer: WebGPURenderer, scene: Scene, camera: Camera) {
+    this.renderer = renderer;
+    this.scene = scene;
+    this.camera = camera;
+    this.graphics = settings.values(graphicsSettings);
     const look = settings.values(pictureSettings);
     renderer.toneMapping = ACESFilmicToneMapping;
 
@@ -59,6 +68,10 @@ export class Picture {
   }
 
   render(): void {
+    if (this.graphics.bloom < 0.5) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
     this.pipeline.render();
   }
 }
