@@ -5,15 +5,30 @@ export const matchTexts = {
   /** Shown for a moment when a goalkeeper stops a shot. */
   save: 'RÄDDNING!',
   halfTime: 'HALVTID',
+  goldenGoal: 'GOLDEN GOAL!',
+  goldenGoalHint: 'Nästa mål vinner!',
+  goldenGoalBadge: 'GG',
   fullTime: 'SLUT!',
   /** Shown under the final whistle. `{team}` becomes the winner's name. */
   winner: '{team} vann!',
+  winnerGoldenGoal: '{team} avgjorde på Golden Goal!',
   draw: 'Oavgjort!',
   /** Next to the clock. */
   firstHalf: '1:a halvlek',
   secondHalf: '2:a halvlek',
-  playAgain: 'Tryck Y på handkontrollen eller R för ny match',
+  playAgain: 'Tryck Y, Enter eller klicka för ny match',
   tapPlayAgain: 'Tryck här för ny match',
+  playAgainButton: 'Välj lag / Ny match',
+  statsShots: 'Skott',
+  statsSaves: 'Räddningar',
+  statsTackles: 'Tacklingar',
+  statsPasses: 'Passningar',
+  statsWallBounces: 'Burstudsar',
+  mvpLabel: 'Matchens lirare',
+  mvpGoals: '{n} mål',
+  mvpSaves: '{n} räddningar',
+  mvpShots: '{n} skott',
+  mvpTackles: '{n} tacklingar',
   /** On the sign that sweeps over the screen before and after a replay, and in the corner during it. */
   replay: 'REPRIS',
   /** Under the word in the corner during a replay. */

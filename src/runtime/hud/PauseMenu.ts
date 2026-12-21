@@ -1,4 +1,4 @@
-import { graphicsTexts, pauseTexts } from '../../content/texts';
+import { graphicsTexts, matchTexts, pauseTexts } from '../../content/texts';
 import { formatClock } from '../../core/hud/Clock';
 import { PauseMenuState } from '../../core/hud/PauseMenuState';
 import type { GraphicsQuality } from '../../core/settings/GraphicsQuality';
@@ -212,8 +212,12 @@ export class PauseMenu {
   private refreshSummary(): void {
     const flow = this.match.flow;
     this.score.textContent = `${flow.score.home} – ${flow.score.away}`;
-    const half = flow.half === 1 ? '1:a' : '2:a';
-    this.clock.textContent = `${half} ${formatClock(flow.timeLeft)}`;
+    if (flow.isOvertime) {
+      this.clock.textContent = `${matchTexts.goldenGoalBadge} +${formatClock(flow.overtimePlayed)}`;
+    } else {
+      const half = flow.half === 1 ? '1:a' : '2:a';
+      this.clock.textContent = `${half} ${formatClock(flow.timeLeft)}`;
+    }
   }
 
   private draw(): void {

@@ -7,7 +7,9 @@ import { aiSeed, fixture, type TeamDef } from '../../content/teams';
 import type { ArenaDimensions } from '../../core/arena/ArenaDimensions';
 import { goalAt } from '../../core/arena/ArenaLayout';
 import { formationPosition } from '../../core/match/Formation';
-import { attackDirectionOf, MatchFlow, type MatchTimings } from '../../core/match/MatchFlow';
+import { attackDirectionOf, MatchFlow, opponentOf, type MatchTimings } from '../../core/match/MatchFlow';
+import { MatchStats } from '../../core/match/MatchStats';
+import { PlayerState } from '../../core/players/PlayerState';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { Signal } from '../../core/Signal';
 import { Team } from '../../core/Team';
@@ -29,6 +31,9 @@ export class Match implements AiMatchView {
   /** Goals, score and kickoffs. Subscribe to its events for sound and effects. */
   readonly flow: MatchFlow;
 
+  /** Match statistics per team and player (shots, saves, tackles, wall bounces, MVP). */
+  readonly stats = new MatchStats();
+
   /** Raised when a goalkeeper stops a shot. The value is the goalkeeper. */
   readonly saved = new Signal<Player>();
 
@@ -49,6 +54,8 @@ export class Match implements AiMatchView {
   readonly figures: PlayerCharacter[] = [];
   private readonly computers = new Map<Player, AiController>();
   private readonly steered = new Set<Player>();
+  private readonly playerIds = new Map<Player, string>();
+  private lastScorer: string | undefined;
   private dimensions: ArenaDimensions;
 
   constructor(
@@ -70,8 +77,28 @@ export class Match implements AiMatchView {
     const spawn = (team: Team, def: TeamDef, into: Player[]): void => {
       def.formation.forEach((slot, index) => {
         const player = new Player(settings, physics, ball, team, slot.role, everyone);
+        const id = `${team}:${index}`;
+        const displayName = slot.character.charAt(0).toUpperCase() + slot.character.slice(1);
+        this.playerIds.set(player, id);
+        this.stats.registerPlayer(id, displayName, team);
+
         player.root.name = `${def.name} ${index + 1} ${slot.role}`;
-        player.logic.saved.subscribe(() => this.saved.emit(player));
+        player.logic.ballTaken.subscribe(() => this.stats.recordTouch(id));
+        player.shotFired.subscribe(() => this.stats.recordShot(id));
+        player.logic.bicycleKicked.subscribe(() => this.stats.recordShot(id));
+        player.logic.passed.subscribe(() => this.stats.recordPass(id));
+        player.logic.headed.subscribe(() => this.stats.recordTouch(id));
+        player.logic.saved.subscribe(() => {
+          this.stats.recordSave(id);
+          this.saved.emit(player);
+        });
+        player.logic.tackled.subscribe(() => {
+          const tacklerTeam = opponentOf(team);
+          const tackler = this.playersOf(tacklerTeam).find(
+            (candidate) => candidate.logic.state === PlayerState.Tackling,
+          );
+          this.stats.recordTackle(tacklerTeam, tackler ? this.playerIds.get(tackler) : undefined);
+        });
         into.push(player);
         everyone.push(player);
         this.group.add(player.root);
@@ -84,7 +111,14 @@ export class Match implements AiMatchView {
     spawn(Team.Away, fixture.away, this.away);
     this.placeFormations();
 
+    ball.energyFieldHit.subscribe(() => {
+      if (this.inPlay) {
+        this.stats.recordWallBounce();
+      }
+    });
+
     this.flow.goalScored.subscribe((scorer) => {
+      this.lastScorer = this.stats.recordGoal(scorer);
       // The net swallows most of the ball's speed, so a goal stays in the goal.
       this.ball.slowDown(this.ballFeel.netSpeedKept);
       for (const figure of this.figures) {
@@ -151,8 +185,22 @@ export class Match implements AiMatchView {
     return this.steered.has(player);
   }
 
+  /** Name of the player credited with the latest goal, if known. */
+  get lastScorerName(): string | undefined {
+    return this.lastScorer;
+  }
+
+  /** Starts a fresh match from 0–0 and clears all match statistics. */
+  restart(): void {
+    this.stats.reset();
+    this.lastScorer = undefined;
+    this.flow.restart();
+  }
+
   /** Ends the match and puts everyone in the formation, waiting for a new match to start. */
   backToStart(): void {
+    this.stats.reset();
+    this.lastScorer = undefined;
     this.flow.stop();
     this.lineUp();
   }
@@ -179,6 +227,7 @@ export class Match implements AiMatchView {
       replayDelay: this.replay.enabled >= 1 ? this.replay.delay : undefined,
       halfLength: (this.rules.matchLength * 60) / 2,
       halfTimePause: this.rules.halfTimePause,
+      goldenGoal: this.rules.goldenGoal >= 0.5,
     };
   }
 

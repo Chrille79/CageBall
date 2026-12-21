@@ -131,6 +131,7 @@ export class SoundEffects {
     flow.goalScored.subscribe(() => this.play('goal'));
     flow.kickoff.subscribe(() => this.play('whistleShort'));
     flow.halfTime.subscribe(() => this.play('whistleLong'));
+    flow.overtimeStarted.subscribe(() => this.play('whistleLong'));
     flow.fullTime.subscribe(() => {
       const gap = this.general.finalWhistleGap;
       const pip = this.clipLength('whistlePip');

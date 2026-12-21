@@ -42,6 +42,7 @@ export function musicMoodFor(phase: MatchPhase, paused = false): MusicMood {
     case MatchPhase.Celebrating:
     case MatchPhase.Replay:
     case MatchPhase.HalfTime:
+    case MatchPhase.OvertimePause:
     case MatchPhase.Finished:
       return 'ducked';
   }

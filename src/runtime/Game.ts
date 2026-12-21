@@ -263,7 +263,7 @@ export async function startGame(
       picks.map((pick, index) => ({ device: pick.device, controller: people[index]!.controller })),
     );
     hud.setControllers(humans);
-    match.flow.restart();
+    match.restart();
     pauseChanged.emit();
   };
 
@@ -291,7 +291,7 @@ export async function startGame(
     onRestart: () => {
       panel.toggle(false);
       setPaused(false);
-      match.flow.restart();
+      match.restart();
       pauseChanged.emit();
     },
     onOpenTeams: () => openTeamSelect(),

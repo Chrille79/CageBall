@@ -28,6 +28,15 @@ export const matchSettings = defineSettings('match', 'Match', {
     default: 2,
     step: 0.1,
   },
+  goldenGoal: {
+    label: 'Golden Goal vid oavgjort',
+    description:
+      'Om matchen går till övertid när det är oavgjort efter full tid. 1 = ja, nästa mål vinner direkt. 0 = nej, matchen kan sluta oavgjort.',
+    min: 0,
+    max: 1,
+    default: 1,
+    step: 1,
+  },
 });
 
 /** How the computer-steered players think. Starting values come from the Unity prototype. */

@@ -279,4 +279,75 @@ describe('MatchFlow', () => {
       expect(flow.phase).toBe(MatchPhase.Playing);
     });
   });
+
+  describe('Golden Goal overtime', () => {
+    function withGoldenGoal(replayDelay?: number): MatchFlow {
+      const flow = new MatchFlow({
+        kickoffDelay: 1,
+        halfLength: 10,
+        halfTimePause: 2,
+        replayDelay,
+        goldenGoal: true,
+      });
+      flow.restart();
+      return flow;
+    }
+
+    it('enters Golden Goal when tied after full time and ends immediately after the winning goal', () => {
+      const flow = withGoldenGoal();
+      let overtimes = 0;
+      let winner: Team | undefined;
+      flow.overtimeStarted.subscribe(() => overtimes++);
+      flow.fullTime.subscribe((team) => (winner = team));
+
+      // Play through both halves 0-0.
+      flow.step(10, GoalSide.None);
+      flow.step(2, GoalSide.None);
+      flow.step(10, GoalSide.None);
+
+      expect(overtimes).toBe(1);
+      expect(flow.isOvertime).toBe(true);
+      expect(flow.phase).toBe(MatchPhase.OvertimePause);
+      expect(winner).toBeUndefined();
+
+      // Pause ends -> overtime kicks off and clock counts up.
+      flow.step(2, GoalSide.None);
+      expect(flow.phase).toBe(MatchPhase.Playing);
+      flow.step(15, GoalSide.None);
+      expect(flow.overtimePlayed).toBeCloseTo(15);
+      expect(flow.phase).toBe(MatchPhase.Playing);
+
+      // Away scores -> celebrates -> match finishes with Away as winner.
+      flow.step(0.1, GoalSide.West);
+      expect(flow.wonByGoldenGoal).toBe(true);
+      expect(flow.phase).toBe(MatchPhase.Celebrating);
+      flow.step(1.1, GoalSide.None);
+
+      expect(flow.phase).toBe(MatchPhase.Finished);
+      expect(winner).toBe(Team.Away);
+    });
+
+    it('still shows the winning replay before blowing full time when replays are on', () => {
+      const flow = withGoldenGoal(1);
+      const winners: (Team | undefined)[] = [];
+      const replays: Team[] = [];
+      flow.replayStarted.subscribe((team) => replays.push(team));
+      flow.fullTime.subscribe((team) => winners.push(team));
+
+      flow.step(10, GoalSide.None);
+      flow.step(2, GoalSide.None);
+      flow.step(10, GoalSide.None);
+      flow.step(2, GoalSide.None);
+
+      flow.step(0.1, GoalSide.East);
+      flow.step(1.1, GoalSide.None);
+      expect(flow.phase).toBe(MatchPhase.Replay);
+      expect(replays).toEqual([Team.Home]);
+      expect(winners).toEqual([]);
+
+      flow.endReplay();
+      expect(flow.phase).toBe(MatchPhase.Finished);
+      expect(winners).toEqual([Team.Home]);
+    });
+  });
 });

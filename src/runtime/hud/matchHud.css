@@ -78,6 +78,12 @@
   white-space: pre;
 }
 
+.match-hud__clock--overtime {
+  background: rgb(255 210 122 / 0.18);
+  color: #ffd27a;
+  text-shadow: 0 0 10px rgb(255 210 122 / 0.5);
+}
+
 .match-hud__banner {
   position: fixed;
   top: 25vh;
@@ -129,8 +135,171 @@
 
 .match-hud__tag[hidden],
 .match-hud__banner[hidden],
+.match-hud__summary[hidden],
 .match-hud__arrow[hidden] {
   display: none;
+}
+
+/* Full-time match summary and statistics card. */
+.match-hud__summary {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  background: rgb(5 7 15 / 0.68);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-family: system-ui, sans-serif;
+  color: #fff;
+}
+
+.match-hud__summary-card {
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 24px 20px;
+  box-sizing: border-box;
+  border: 1px solid #2c3d61;
+  border-radius: 18px;
+  background: rgb(8 12 24 / 0.92);
+  box-shadow:
+    0 20px 60px rgb(0 0 0 / 0.65),
+    0 0 30px rgb(25 217 204 / 0.14);
+  text-align: center;
+}
+
+.match-hud__summary-title {
+  font: 900 clamp(28px, 5.5vh, 46px) / 1.05 system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.6);
+}
+
+.match-hud__summary-result {
+  font: 700 18px/1.2 system-ui, sans-serif;
+}
+
+.match-hud__summary-scoreline {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  font: 800 20px/1.1 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.match-hud__summary-score {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-hud__stats {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.match-hud__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.match-hud__stat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 13px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-hud__stat-val--home {
+  color: var(--home-color);
+  min-width: 28px;
+  text-align: left;
+}
+
+.match-hud__stat-val--away {
+  color: var(--away-color);
+  min-width: 28px;
+  text-align: right;
+}
+
+.match-hud__stat-label {
+  color: #b7c8e6;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.match-hud__stat-bar {
+  display: flex;
+  height: 7px;
+  gap: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.07);
+}
+
+.match-hud__stat-fill--home {
+  background: var(--home-color);
+  border-radius: 999px 0 0 999px;
+}
+
+.match-hud__stat-fill--away {
+  background: var(--away-color);
+  border-radius: 0 999px 999px 0;
+}
+
+.match-hud__mvp {
+  width: 100%;
+  padding: 9px 12px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--mvp-color) 55%, transparent);
+  background: color-mix(in srgb, var(--mvp-color) 14%, rgb(8 12 24 / 0.8));
+  color: #fff;
+  font: 700 13px/1.35 system-ui, sans-serif;
+}
+
+.match-hud__play-again {
+  margin-top: 4px;
+  padding: 12px 28px;
+  border: 2px solid rgb(25 217 204 / 0.85);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff8a1f, #19d9cc);
+  color: #05070f;
+  font: 900 15px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 0 20px rgb(25 217 204 / 0.35);
+  transition: transform 0.08s ease;
+}
+
+.match-hud__play-again:active {
+  transform: scale(0.96);
+}
+
+.match-hud__summary-hint {
+  margin: 0;
+  color: #8da4cb;
+  font: 400 12px/1.3 system-ui, sans-serif;
 }
 
 @media (max-width: 720px) {

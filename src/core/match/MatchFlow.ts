@@ -24,6 +24,8 @@ export const MatchPhase = {
   Replay: 'replay',
   /** The pause between the two halves. */
   HalfTime: 'halfTime',
+  /** Brief dramatic pause after a tied second half before Golden Goal overtime kicks off. */
+  OvertimePause: 'overtimePause',
   /** After the final whistle. */
   Finished: 'finished',
 } as const;
@@ -40,6 +42,8 @@ export interface MatchTimings {
   halfLength: number;
   /** The pause between the halves. */
   halfTimePause: number;
+  /** When true, a level score after the second half goes to sudden-death Golden Goal overtime. */
+  goldenGoal?: boolean;
 }
 
 /**
@@ -63,6 +67,9 @@ export class MatchFlow {
   /** Raised when the first half is over. */
   readonly halfTime = new Signal<void>();
 
+  /** Raised when a tied match enters sudden-death Golden Goal overtime. */
+  readonly overtimeStarted = new Signal<void>();
+
   /** Raised at the final whistle. The value is the winner, or nothing when the match is a draw. */
   readonly fullTime = new Signal<Team | undefined>();
 
@@ -71,6 +78,9 @@ export class MatchFlow {
   private currentPhase: MatchPhase = MatchPhase.Waiting;
   private currentHalf: 1 | 2 = 1;
   private playedInHalf = 0;
+  private overtimeElapsed = 0;
+  private inOvertime = false;
+  private goldenGoalDecided = false;
   private pauseLeft = 0;
   private lastScorer: Team = Team.Home;
   private replayPending = false;
@@ -91,6 +101,21 @@ export class MatchFlow {
   /** Seconds left of the half that is being played. */
   get timeLeft(): number {
     return Math.max(0, this.timings.halfLength - this.playedInHalf);
+  }
+
+  /** True once Golden Goal overtime has been triggered (during the intro pause, live play, and winning replay). */
+  get isOvertime(): boolean {
+    return this.inOvertime;
+  }
+
+  /** Seconds elapsed in Golden Goal overtime (counts up). */
+  get overtimePlayed(): number {
+    return this.overtimeElapsed;
+  }
+
+  /** True when the match was won by a sudden-death Golden Goal. */
+  get wonByGoldenGoal(): boolean {
+    return this.goldenGoalDecided;
   }
 
   /** True from a goal until the next kickoff. */
@@ -132,6 +157,8 @@ export class MatchFlow {
           this.replayPending = false;
           this.currentPhase = MatchPhase.Replay;
           this.replayStarted.emit(this.lastScorer);
+        } else if (this.goldenGoalDecided) {
+          this.finishMatch();
         } else {
           this.play();
         }
@@ -141,6 +168,13 @@ export class MatchFlow {
         this.pauseLeft -= deltaTime;
         if (this.pauseLeft <= 0) {
           this.startSecondHalf();
+        }
+        return;
+
+      case MatchPhase.OvertimePause:
+        this.pauseLeft -= deltaTime;
+        if (this.pauseLeft <= 0) {
+          this.play();
         }
         return;
     }
@@ -153,8 +187,16 @@ export class MatchFlow {
       this.replayPending = replayDelay !== undefined;
       this.pauseLeft = replayDelay ?? this.timings.kickoffDelay;
       this.lastScorer = scorer;
+      if (this.inOvertime) {
+        this.goldenGoalDecided = true;
+      }
       this.score.addGoal(scorer);
       this.goalScored.emit(scorer);
+      return;
+    }
+
+    if (this.inOvertime) {
+      this.overtimeElapsed += deltaTime;
       return;
     }
 
@@ -167,9 +209,14 @@ export class MatchFlow {
       this.currentPhase = MatchPhase.HalfTime;
       this.pauseLeft = this.timings.halfTimePause;
       this.halfTime.emit();
+    } else if (this.leader === undefined && this.timings.goldenGoal) {
+      this.inOvertime = true;
+      this.overtimeElapsed = 0;
+      this.currentPhase = MatchPhase.OvertimePause;
+      this.pauseLeft = this.timings.halfTimePause;
+      this.overtimeStarted.emit();
     } else {
-      this.currentPhase = MatchPhase.Finished;
-      this.fullTime.emit(this.leader);
+      this.finishMatch();
     }
   }
 
@@ -178,6 +225,9 @@ export class MatchFlow {
     this.score.reset();
     this.currentHalf = 1;
     this.playedInHalf = 0;
+    this.overtimeElapsed = 0;
+    this.inOvertime = false;
+    this.goldenGoalDecided = false;
     this.play();
   }
 
@@ -186,14 +236,21 @@ export class MatchFlow {
     this.score.reset();
     this.currentHalf = 1;
     this.playedInHalf = 0;
+    this.overtimeElapsed = 0;
+    this.inOvertime = false;
+    this.goldenGoalDecided = false;
     this.replayPending = false;
     this.currentPhase = MatchPhase.Waiting;
   }
 
-  /** Call when the replay of a goal is over. The match goes on with a kickoff. */
+  /** Call when the replay of a goal is over. Continues with a kickoff, or ends the match on a Golden Goal. */
   endReplay(): void {
     if (this.currentPhase === MatchPhase.Replay) {
-      this.play();
+      if (this.goldenGoalDecided) {
+        this.finishMatch();
+      } else {
+        this.play();
+      }
     }
   }
 
@@ -205,9 +262,22 @@ export class MatchFlow {
   startKickoff(): void {
     if (this.currentPhase === MatchPhase.HalfTime) {
       this.startSecondHalf();
+    } else if (this.currentPhase === MatchPhase.OvertimePause) {
+      this.play();
+    } else if (
+      this.goldenGoalDecided &&
+      (this.currentPhase === MatchPhase.Celebrating || this.currentPhase === MatchPhase.Replay)
+    ) {
+      this.finishMatch();
     } else if (this.isRunning || this.currentPhase === MatchPhase.Replay) {
       this.play();
     }
+  }
+
+  private finishMatch(): void {
+    this.replayPending = false;
+    this.currentPhase = MatchPhase.Finished;
+    this.fullTime.emit(this.leader);
   }
 
   private startSecondHalf(): void {

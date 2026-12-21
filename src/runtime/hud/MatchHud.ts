@@ -5,6 +5,7 @@ import { formatClock } from '../../core/hud/Clock';
 import { placeOffscreenArrow, type ViewportPoint } from '../../core/hud/OffscreenArrow';
 import type { SettingsStore } from '../../core/settings/Settings';
 import { MatchPhase } from '../../core/match/MatchFlow';
+import type { PlayerStats } from '../../core/match/MatchStats';
 import { Team } from '../../core/Team';
 import type { Match } from '../match/Match';
 import { hasTouchScreen } from '../input/InputDevice';
@@ -33,6 +34,13 @@ export class MatchHud {
   private readonly banner: HTMLElement;
   private readonly bannerTitle: HTMLElement;
   private readonly bannerLine: HTMLElement;
+  private readonly summary: HTMLElement;
+  private readonly summaryTitle: HTMLElement;
+  private readonly summaryResult: HTMLElement;
+  private readonly summaryScore: HTMLElement;
+  private readonly summaryRows: HTMLElement;
+  private readonly summaryMvp: HTMLElement;
+  private readonly summaryHint: HTMLElement;
   /** While true, the arrows and numbers over the players are hidden, for example during a replay. */
   peopleHidden = false;
   private shownClock = '';
@@ -83,20 +91,74 @@ export class MatchHud {
     this.bannerLine.className = 'match-hud__banner-line';
     this.banner.append(this.bannerTitle, this.bannerLine);
     this.banner.hidden = true;
+
+    // Full-time summary card with match stats and MVP.
+    this.summary = document.createElement('div');
+    this.summary.className = 'match-hud__summary';
+    this.summary.style.setProperty('--home-color', cssColor(home.color));
+    this.summary.style.setProperty('--away-color', cssColor(away.color));
+    this.summary.hidden = true;
+
+    const summaryCard = document.createElement('div');
+    summaryCard.className = 'match-hud__summary-card';
+    this.summaryTitle = document.createElement('div');
+    this.summaryTitle.className = 'match-hud__summary-title';
+    this.summaryResult = document.createElement('div');
+    this.summaryResult.className = 'match-hud__summary-result';
+
+    const scoreRow = document.createElement('div');
+    scoreRow.className = 'match-hud__summary-scoreline';
+    const sumHome = document.createElement('span');
+    sumHome.className = 'match-hud__team match-hud__team--home';
+    sumHome.textContent = home.name;
+    this.summaryScore = document.createElement('span');
+    this.summaryScore.className = 'match-hud__summary-score';
+    const sumAway = document.createElement('span');
+    sumAway.className = 'match-hud__team match-hud__team--away';
+    sumAway.textContent = away.name;
+    scoreRow.append(sumHome, this.summaryScore, sumAway);
+
+    this.summaryRows = document.createElement('div');
+    this.summaryRows.className = 'match-hud__stats';
+
+    this.summaryMvp = document.createElement('div');
+    this.summaryMvp.className = 'match-hud__mvp';
+
+    const playAgainBtn = document.createElement('button');
+    playAgainBtn.type = 'button';
+    playAgainBtn.className = 'match-hud__play-again';
+    playAgainBtn.textContent = matchTexts.playAgainButton;
     if (onPlayAgain) {
-      this.banner.addEventListener('click', () => {
+      playAgainBtn.addEventListener('click', () => {
         if (match.flow.phase === MatchPhase.Finished) {
           onPlayAgain();
         }
       });
     }
 
-    overlay.append(scoreboard, this.banner);
+    this.summaryHint = document.createElement('p');
+    this.summaryHint.className = 'match-hud__summary-hint';
+
+    summaryCard.append(
+      this.summaryTitle,
+      this.summaryResult,
+      scoreRow,
+      this.summaryRows,
+      this.summaryMvp,
+      playAgainBtn,
+      this.summaryHint,
+    );
+    this.summary.append(summaryCard);
+
+    overlay.append(scoreboard, this.banner, this.summary);
 
     this.showScore();
     match.flow.goalScored.subscribe((team) => {
       this.showScore();
-      this.showBanner(matchTexts.goal, '', cssColor(match.teamOf(team).color));
+      const scorer = match.lastScorerName;
+      const line = scorer ? `${scorer} · ${match.teamOf(team).name}` : '';
+      const heading = match.flow.wonByGoldenGoal ? matchTexts.goldenGoal : matchTexts.goal;
+      this.showBanner(heading, line, cssColor(match.teamOf(team).color));
     });
     match.saved.subscribe((keeper) => {
       if (match.flow.phase === MatchPhase.Playing) {
@@ -105,20 +167,17 @@ export class MatchHud {
       }
     });
     match.flow.halfTime.subscribe(() => this.showBanner(matchTexts.halfTime, '', '#fff'));
+    match.flow.overtimeStarted.subscribe(() =>
+      this.showBanner(matchTexts.goldenGoal, matchTexts.goldenGoalHint, '#ffd27a'),
+    );
     match.flow.fullTime.subscribe((winner) => {
-      const result =
-        winner === undefined
-          ? matchTexts.draw
-          : matchTexts.winner.replace('{team}', match.teamOf(winner).name);
-      const color = winner === undefined ? '#fff' : cssColor(match.teamOf(winner).color);
-      const hint = hasTouchScreen() ? matchTexts.tapPlayAgain : matchTexts.playAgain;
-      this.banner.classList.add('match-hud__banner--clickable');
-      this.showBanner(matchTexts.fullTime, `${result}\n${hint}`, color);
+      this.banner.hidden = true;
+      this.showFullTimeSummary(winner);
     });
     match.flow.kickoff.subscribe(() => {
       this.showScore();
-      this.banner.classList.remove('match-hud__banner--clickable');
       this.banner.hidden = true;
+      this.summary.hidden = true;
     });
   }
 
@@ -151,6 +210,9 @@ export class MatchHud {
     if (time >= this.hideBannerAt) {
       this.banner.hidden = true;
       this.hideBannerAt = Infinity;
+    }
+    if (!this.summary.hidden && this.match.flow.phase !== MatchPhase.Finished) {
+      this.summary.hidden = true;
     }
     this.showClock();
 
@@ -214,18 +276,117 @@ export class MatchHud {
     this.hideBannerAt = Infinity;
   }
 
+  private showFullTimeSummary(winner: Team | undefined): void {
+    const flow = this.match.flow;
+    const isGolden = flow.wonByGoldenGoal && winner !== undefined;
+    const titleColor =
+      isGolden ? '#ffd27a' : winner === undefined ? '#fff' : cssColor(this.match.teamOf(winner).color);
+    this.summaryTitle.textContent = isGolden ? matchTexts.goldenGoal : matchTexts.fullTime;
+    this.summaryTitle.style.color = titleColor;
+
+    const resultText =
+      winner === undefined
+        ? matchTexts.draw
+        : (isGolden ? matchTexts.winnerGoldenGoal : matchTexts.winner).replace(
+            '{team}',
+            this.match.teamOf(winner).name,
+          );
+    this.summaryResult.textContent = resultText;
+    this.summaryResult.style.color =
+      winner === undefined ? '#dbe6f7' : cssColor(this.match.teamOf(winner).color);
+    this.summaryScore.textContent = `${flow.score.home} – ${flow.score.away}`;
+
+    const home = this.match.stats.of(Team.Home);
+    const away = this.match.stats.of(Team.Away);
+    const rows: readonly { readonly label: string; readonly home: number; readonly away: number }[] = [
+      { label: matchTexts.statsShots, home: home.shots, away: away.shots },
+      { label: matchTexts.statsSaves, home: home.saves, away: away.saves },
+      { label: matchTexts.statsTackles, home: home.tackles, away: away.tackles },
+      { label: matchTexts.statsPasses, home: home.passes, away: away.passes },
+      { label: matchTexts.statsWallBounces, home: home.wallBounces, away: away.wallBounces },
+    ];
+
+    this.summaryRows.replaceChildren(
+      ...rows.map((row) => {
+        const total = row.home + row.away;
+        const homePct = total > 0 ? (row.home / total) * 100 : 50;
+        const awayPct = total > 0 ? (row.away / total) * 100 : 50;
+
+        const el = document.createElement('div');
+        el.className = 'match-hud__stat';
+
+        const header = document.createElement('div');
+        header.className = 'match-hud__stat-head';
+        const hVal = document.createElement('span');
+        hVal.className = 'match-hud__stat-val match-hud__stat-val--home';
+        hVal.textContent = String(row.home);
+        const label = document.createElement('span');
+        label.className = 'match-hud__stat-label';
+        label.textContent = row.label;
+        const aVal = document.createElement('span');
+        aVal.className = 'match-hud__stat-val match-hud__stat-val--away';
+        aVal.textContent = String(row.away);
+        header.append(hVal, label, aVal);
+
+        const bar = document.createElement('div');
+        bar.className = 'match-hud__stat-bar';
+        const hBar = document.createElement('div');
+        hBar.className = 'match-hud__stat-fill match-hud__stat-fill--home';
+        hBar.style.width = `${homePct}%`;
+        const aBar = document.createElement('div');
+        aBar.className = 'match-hud__stat-fill match-hud__stat-fill--away';
+        aBar.style.width = `${awayPct}%`;
+        bar.append(hBar, aBar);
+
+        el.append(header, bar);
+        return el;
+      }),
+    );
+
+    const mvp = this.match.stats.mvp(winner);
+    if (mvp) {
+      this.summaryMvp.hidden = false;
+      this.summaryMvp.style.setProperty('--mvp-color', cssColor(this.match.teamOf(mvp.team).color));
+      this.summaryMvp.textContent = `★ ${matchTexts.mvpLabel}: ${mvp.name} (${this.match.teamOf(mvp.team).name}) · ${describeMvp(mvp)}`;
+    } else {
+      this.summaryMvp.hidden = true;
+    }
+
+    this.summaryHint.textContent = hasTouchScreen() ? matchTexts.tapPlayAgain : matchTexts.playAgain;
+    this.summary.hidden = false;
+  }
+
   private showClock(): void {
     const flow = this.match.flow;
-    const half = flow.half === 1 ? '1:a' : '2:a';
-    const text = `${half}  ${formatClock(flow.timeLeft)}`;
+    const text = flow.isOvertime
+      ? `${matchTexts.goldenGoalBadge}  +${formatClock(flow.overtimePlayed)}`
+      : `${flow.half === 1 ? '1:a' : '2:a'}  ${formatClock(flow.timeLeft)}`;
     if (text !== this.shownClock) {
       this.shownClock = text;
       this.clock.textContent = text;
     }
+    this.clock.classList.toggle('match-hud__clock--overtime', flow.isOvertime);
   }
 
   private showScore(): void {
     const score = this.match.flow.score;
     this.score.textContent = `${score.home} – ${score.away}`;
   }
+}
+
+function describeMvp(player: PlayerStats): string {
+  const highlights: string[] = [];
+  if (player.goals > 0) {
+    highlights.push(matchTexts.mvpGoals.replace('{n}', String(player.goals)));
+  }
+  if (player.saves > 0) {
+    highlights.push(matchTexts.mvpSaves.replace('{n}', String(player.saves)));
+  }
+  if (highlights.length < 2 && player.shots > 0) {
+    highlights.push(matchTexts.mvpShots.replace('{n}', String(player.shots)));
+  }
+  if (highlights.length < 2 && player.tackles > 0) {
+    highlights.push(matchTexts.mvpTackles.replace('{n}', String(player.tackles)));
+  }
+  return highlights.join(' · ');
 }
