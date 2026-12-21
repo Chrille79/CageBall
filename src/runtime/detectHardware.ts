@@ -1,3 +1,4 @@
+import type { WebGPURenderer } from 'three/webgpu';
 import {
   detectGraphicsQuality,
   type GraphicsQuality,
@@ -28,6 +29,7 @@ interface NavigatorMemory {
  */
 export async function detectStartupGraphicsQuality(
   backend: RendererBackend,
+  renderer?: WebGPURenderer,
 ): Promise<GraphicsQuality> {
   const nav = navigator as Navigator & NavigatorMemory;
   const gpu = (nav as { gpu?: { requestAdapter(): Promise<WebGpuAdapter | null> } }).gpu;
@@ -53,7 +55,7 @@ export async function detectStartupGraphicsQuality(
       // Adapter probing blocked by privacy settings; continue with other signals.
     }
   } else if (backend === 'webgl') {
-    gpuName = probeWebGlRendererName();
+    gpuName = readWebGlRendererName(renderer);
   }
 
   const hints: HardwareHints = {
@@ -67,17 +69,24 @@ export async function detectStartupGraphicsQuality(
   return detectGraphicsQuality(hints);
 }
 
-function probeWebGlRendererName(): string | undefined {
+function readWebGlRendererName(renderer?: WebGPURenderer): string | undefined {
   try {
+    const existingGl = (renderer?.backend as { gl?: WebGL2RenderingContext | null } | undefined)?.gl;
+    if (existingGl) {
+      const debug = existingGl.getExtension('WEBGL_debug_renderer_info');
+      const name = debug ? existingGl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : undefined;
+      return typeof name === 'string' ? name : undefined;
+    }
+
     const probe = document.createElement('canvas');
     const gl = probe.getContext('webgl2') ?? probe.getContext('webgl');
     if (!gl) {
       return undefined;
     }
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
-    const renderer = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : undefined;
+    const name = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : undefined;
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return typeof renderer === 'string' ? renderer : undefined;
+    return typeof name === 'string' ? name : undefined;
   } catch {
     return undefined;
   }

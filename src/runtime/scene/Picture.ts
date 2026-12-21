@@ -22,6 +22,8 @@ export class Picture {
   private readonly graphics;
   private readonly pipeline: RenderPipeline;
   private readonly apply: () => void;
+  private readonly supportsBloom: boolean;
+  private pipelineFailed = false;
   private brightness = 1;
   private extraGlow = 0;
 
@@ -30,6 +32,7 @@ export class Picture {
     this.scene = scene;
     this.camera = camera;
     this.graphics = settings.values(graphicsSettings);
+    this.supportsBloom = canRenderHalfFloatBloom(renderer);
     const look = settings.values(pictureSettings);
     renderer.toneMapping = ACESFilmicToneMapping;
 
@@ -68,10 +71,27 @@ export class Picture {
   }
 
   render(): void {
-    if (this.graphics.bloom < 0.5) {
+    if (this.graphics.bloom < 0.5 || !this.supportsBloom || this.pipelineFailed) {
       this.renderer.render(this.scene, this.camera);
       return;
     }
-    this.pipeline.render();
+    try {
+      this.pipeline.render();
+    } catch (error) {
+      this.pipelineFailed = true;
+      console.warn('Bloom pipeline failed, falling back to direct rendering.', error);
+      this.renderer.render(this.scene, this.camera);
+    }
   }
+}
+
+/** Bloom renders into HalfFloatType targets; verify WebGL 2 supports rendering to half-float FBOs. */
+function canRenderHalfFloatBloom(renderer: WebGPURenderer): boolean {
+  const gl = (renderer.backend as { gl?: WebGL2RenderingContext | null }).gl;
+  if (!gl) {
+    return true;
+  }
+  return Boolean(
+    gl.getExtension('EXT_color_buffer_half_float') ?? gl.getExtension('EXT_color_buffer_float'),
+  );
 }

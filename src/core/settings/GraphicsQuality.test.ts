@@ -4,6 +4,7 @@ import {
   GRAPHICS_PRESETS,
   matchGraphicsPreset,
   nextGraphicsQuality,
+  shouldUseWebGpu,
 } from './GraphicsQuality';
 
 describe('detectGraphicsQuality', () => {
@@ -78,5 +79,54 @@ describe('matchGraphicsPreset & nextGraphicsQuality', () => {
     expect(nextGraphicsQuality('medium')).toBe('high');
     expect(nextGraphicsQuality('high')).toBe('low');
     expect(nextGraphicsQuality(undefined)).toBe('medium');
+  });
+});
+
+describe('shouldUseWebGpu', () => {
+  const desktopUa =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36';
+  const xboxUa =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox One) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36 Edge/44.18363.8131';
+
+  it('uses WebGPU on desktop browsers with a hardware adapter', () => {
+    expect(
+      shouldUseWebGpu({
+        userAgent: desktopUa,
+        hasAdapter: true,
+        isFallbackAdapter: false,
+        adapterName: 'nvidia blackwell rtx 5070',
+      }),
+    ).toBe(true);
+  });
+
+  it('falls back to WebGL 2 on Xbox Edge even when an adapter is reported', () => {
+    expect(
+      shouldUseWebGpu({
+        userAgent: xboxUa,
+        hasAdapter: true,
+        isFallbackAdapter: false,
+      }),
+    ).toBe(false);
+  });
+
+  it('falls back to WebGL 2 when no adapter exists or only a software adapter is available', () => {
+    expect(shouldUseWebGpu({ userAgent: desktopUa, hasAdapter: false })).toBe(false);
+    expect(
+      shouldUseWebGpu({ userAgent: desktopUa, hasAdapter: true, isFallbackAdapter: true }),
+    ).toBe(false);
+    expect(
+      shouldUseWebGpu({
+        userAgent: desktopUa,
+        hasAdapter: true,
+        adapterName: 'Microsoft Basic Render Driver',
+      }),
+    ).toBe(false);
+    expect(
+      shouldUseWebGpu({
+        userAgent: desktopUa,
+        hasAdapter: true,
+        adapterName: 'Google SwiftShader',
+      }),
+    ).toBe(false);
   });
 });

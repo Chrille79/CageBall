@@ -72,6 +72,41 @@ export interface HardwareHints {
 }
 
 const SOFTWARE_GPU = /swiftshader|llvmpipe|software|basic render|warp/i;
+const UNRELIABLE_WEBGPU_UA = /\bxbox\b/i;
+
+/** Signals checked before letting Three.js initialize a WebGPU backend. */
+export interface WebGpuSupportHints {
+  /** Browser user-agent string (`navigator.userAgent`). */
+  readonly userAgent: string;
+  /** True when the browser exposes `navigator.gpu` and returned an adapter. */
+  readonly hasAdapter: boolean;
+  /** True when WebGPU reported a software/fallback adapter. */
+  readonly isFallbackAdapter?: boolean;
+  /** GPU adapter description/vendor/device string if exposed. */
+  readonly adapterName?: string;
+}
+
+/**
+ * Decides whether WebGPU should be used or whether the game should start directly on WebGL 2.
+ * Skips WebGPU on Xbox Edge (where `navigator.gpu` is exposed but renders a blank canvas)
+ * and when WebGPU only offers a software fallback adapter.
+ */
+export function shouldUseWebGpu(hints: WebGpuSupportHints): boolean {
+  if (!hints.hasAdapter) {
+    return false;
+  }
+  if (UNRELIABLE_WEBGPU_UA.test(hints.userAgent)) {
+    return false;
+  }
+  if (hints.isFallbackAdapter) {
+    return false;
+  }
+  if (hints.adapterName && SOFTWARE_GPU.test(hints.adapterName)) {
+    return false;
+  }
+  return true;
+}
+
 const HIGH_END_GPU =
   /\b(rtx|gtx\s*(10[6789]0|16[56]0|20|30|40|50)|radeon\s*rx|rx\s*[56789]\d{2,3}|arc\s*[ab]\d{3}|apple\s*m[1-9]|quadro|geforce\s*rtx)/i;
 const INTEGRATED_OR_MOBILE_GPU =
