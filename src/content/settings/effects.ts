@@ -204,3 +204,59 @@ export const ballTrailSettings = defineSettings('ballTrail', 'Bollspår', {
     step: 0.05,
   },
 });
+
+/** Sparks, turf dust and the big explosion out of the goal when someone scores. */
+export const particleSettings = defineSettings('particles', 'Partiklar och målexplosion', {
+  strength: {
+    label: 'Partiklarnas styrka',
+    description:
+      'Huvudratten för alla gnistor och partiklar. 0 = helt av, 1 = normalt, 2 = dubbelt så mycket.',
+    min: 0,
+    max: 2,
+    default: 1,
+    step: 0.05,
+  },
+  glow: {
+    label: 'Gnistornas sken',
+    description: 'Hur starkt gnistor och målexplosionen lyser i mörkret.',
+    min: 0.2,
+    max: 4,
+    default: 1.8,
+    step: 0.1,
+  },
+  goalExplosionSize: {
+    label: 'Målexplosionens storlek',
+    description:
+      'Hur stor och kraftfull explosionen och tryckvågsringen ur målet blir vid mål. 0 = ingen målexplosion.',
+    min: 0,
+    max: 2.5,
+    default: 1.2,
+    step: 0.1,
+  },
+  goalPush: {
+    label: 'Tryckvåg vid mål',
+    description:
+      'Hur hårt spelare nära målet knuffas bakåt av målexplosionen, i meter per sekund. 0 = ingen knuff.',
+    min: 0,
+    max: 25,
+    default: 11,
+    step: 0.5,
+  },
+  sparks: {
+    label: 'Gnistor vid träffar',
+    description:
+      'Hur mycket gnistor det blir vid hårda skott, tacklingar, räddningar och bollträffar i energifältet.',
+    min: 0,
+    max: 2,
+    default: 1,
+    step: 0.05,
+  },
+  turfDust: {
+    label: 'Grässtänk vid sprint',
+    description: 'Hur tydliga små gräs- och dammpuffar som sparkas upp när spelare sprintar eller kastar sig.',
+    min: 0,
+    max: 2,
+    default: 0.7,
+    step: 0.05,
+  },
+});

@@ -6,12 +6,14 @@ import {
   ballTrailSettings,
   cameraShakeSettings,
   goalCelebrationSettings,
+  particleSettings,
   rumbleSettings,
 } from './effects';
 import { replayCameraSettings, replaySettings } from './replay';
 import {
   arenaLookSettings,
   energyFieldSettings,
+  floodlightSettings,
   pictureSettings,
   pitchLookSettings,
 } from './look';
@@ -44,11 +46,13 @@ export const allSettings: readonly SettingsGroupDef[] = [
   cameraShakeSettings,
   rumbleSettings,
   goalCelebrationSettings,
+  particleSettings,
   ballTrailSettings,
   replaySettings,
   replayCameraSettings,
   arenaSettings,
   energyFieldSettings,
+  floodlightSettings,
   ballLookSettings,
   pitchLookSettings,
   arenaLookSettings,

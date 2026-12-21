@@ -13,6 +13,7 @@ import { goalNet, palette } from '../../content/palette';
 import {
   arenaLookSettings,
   energyFieldSettings,
+  floodlightSettings,
   pitchLookSettings,
 } from '../../content/settings/look';
 import type { ArenaDimensions } from '../../core/arena/ArenaDimensions';
@@ -65,7 +66,11 @@ export class ArenaVisuals {
     this.fieldLook = settings.values(energyFieldSettings);
     this.group.name = 'Arena';
 
-    this.pitch = createPitchMaterial(settingUniforms(settings, pitchLookSettings));
+    const floodlights = settingUniforms(settings, floodlightSettings);
+    this.pitch = createPitchMaterial(
+      settingUniforms(settings, pitchLookSettings),
+      floodlights.pitchContrast,
+    );
     this.board = new MeshStandardMaterial({
       color: surfaceColor(palette.board),
       metalness: 0.2,

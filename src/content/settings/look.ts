@@ -10,6 +10,15 @@ export const pitchLookSettings = defineSettings('pitchLook', 'Planen – utseend
     default: 4,
     step: 0.5,
   },
+  checkerContrast: {
+    label: 'Rutmönstrets kontrast',
+    description:
+      'Hur tydlig skillnaden mellan mörka och ljusa gräsrutor är. 0 = inga rutor alls, 1 = starkt schackmönster.',
+    min: 0,
+    max: 1.5,
+    default: 0.45,
+    step: 0.05,
+  },
   lineWidth: {
     label: 'Linjernas bredd',
     description: 'Hur breda de vita linjerna är, i meter.',
@@ -56,6 +65,33 @@ export const pitchLookSettings = defineSettings('pitchLook', 'Planen – utseend
     max: 30,
     default: 8,
     step: 0.5,
+  },
+  grassTexture: {
+    label: 'Grässtruktur',
+    description:
+      'Hur mycket finkornig, klippt grässtruktur som syns på planen. 0 = helt slätt gräs, 1 = tydliga strån.',
+    min: 0,
+    max: 1.5,
+    default: 0.35,
+    step: 0.05,
+  },
+  grassVariation: {
+    label: 'Färgskiftningar',
+    description:
+      'Hur mycket gräsets nyans skiftar naturligt över planen, så att rutorna inte ser helt platta ut.',
+    min: 0,
+    max: 1.5,
+    default: 0.5,
+    step: 0.05,
+  },
+  pitchWear: {
+    label: 'Slitage framför mål',
+    description:
+      'Hur mycket upptrampat gräs och jord som syns i målområdena och vid mittpunkten. 0 = helt nysått.',
+    min: 0,
+    max: 1,
+    default: 0.45,
+    step: 0.05,
   },
 });
 
@@ -413,6 +449,77 @@ export const pictureSettings = defineSettings('picture', 'Ljus och bild', {
     min: 0,
     max: 5,
     default: 1.5,
+    step: 0.1,
+  },
+});
+
+/** The four floodlight towers in the corners of the arena and their soft light cones. */
+export const floodlightSettings = defineSettings('floodlights', 'Strålkastarmaster', {
+  height: {
+    label: 'Masternas höjd',
+    description: 'Hur höga de fyra strålkastarmasterna i hörnen är, i meter.',
+    min: 6,
+    max: 32,
+    default: 13.5,
+    step: 0.5,
+  },
+  lampGlow: {
+    label: 'Lampornas lyskraft',
+    description: 'Hur starkt lamporna högst upp på masterna lyser. 0 = släckta.',
+    min: 0,
+    max: 5,
+    default: 2.4,
+    step: 0.1,
+  },
+  pitchContrast: {
+    label: 'Kvällskontrast på planen',
+    description:
+      'Hur tydligt planen lyser varmt under strålkastarna och mörknar svalt ut mot sargen och hörnen. 0 = helt jämnt ljus, 1 = stark kvällsstämning.',
+    min: 0,
+    max: 1,
+    default: 0.65,
+    step: 0.05,
+  },
+  beamIntensity: {
+    label: 'Ljuskäglornas styrka',
+    description:
+      'Hur tydligt ljuskäglorna från strålkastarna syns i nattluften. 0 = inga synliga käglor.',
+    min: 0,
+    max: 1.5,
+    default: 0.3,
+    step: 0.02,
+  },
+  beamLength: {
+    label: 'Ljuskäglornas längd',
+    description: 'Hur långt från lampan ljuskäglorna sträcker sig, i meter.',
+    min: 6,
+    max: 40,
+    default: 15,
+    step: 1,
+  },
+  beamSpread: {
+    label: 'Ljuskäglornas bredd',
+    description: 'Hur bred varje ljuskägla är längst ut, i meter.',
+    min: 1.5,
+    max: 14,
+    default: 4.5,
+    step: 0.5,
+  },
+  beamFade: {
+    label: 'Avtoning längs strålen',
+    description:
+      'Hur snabbt ljuskäglan tonar bort från lampan. Högre värde = kortare, mjukare sken.',
+    min: 0.4,
+    max: 6,
+    default: 2.0,
+    step: 0.1,
+  },
+  edgeSoftness: {
+    label: 'Mjuka kanter',
+    description: 'Hur mjuka kanterna på ljuskäglorna är. Högre = mjukare och mer avtonat.',
+    min: 0.4,
+    max: 6,
+    default: 2.4,
     step: 0.1,
   },
 });

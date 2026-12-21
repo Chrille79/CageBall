@@ -36,6 +36,10 @@ export const palette = {
   ballTrailCore: [2.4, 2.25, 1.9],
 
   floodlight: [1, 0.87, 0.7],
+  floodlightLamp: [2.2, 1.9, 1.35],
+  floodlightCone: [1.0, 0.86, 0.6],
+  turfDust: [0.32, 0.52, 0.28],
+  sparkCore: [2.4, 2.25, 1.85],
   nightSkyLight: [0.42, 0.55, 1],
   nightGroundLight: [0.04, 0.06, 0.12],
 

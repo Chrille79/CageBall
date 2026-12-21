@@ -11,6 +11,7 @@ import type { EnergyFieldEffects } from '../arena/EnergyFieldEffects';
 import type { SoundEffects } from '../audio/SoundEffects';
 import type { Ball } from '../ball/Ball';
 import type { BallTrail } from '../ball/BallTrail';
+import type { ArenaParticles } from '../effects/ArenaParticles';
 import { cssColor } from '../hud/cssColor';
 import type { Match } from '../match/Match';
 import type { ReplayRecorder } from './ReplayRecorder';
@@ -46,6 +47,7 @@ export class GoalReplay {
   private readonly sounds: SoundEffects;
   private readonly fieldEffects: EnergyFieldEffects;
   private readonly ballTrail: BallTrail;
+  private readonly particles: ArenaParticles;
 
   private state: State = 'idle';
   private skipRequested = false;
@@ -69,6 +71,7 @@ export class GoalReplay {
     sounds: SoundEffects,
     fieldEffects: EnergyFieldEffects,
     ballTrail: BallTrail,
+    particles: ArenaParticles,
   ) {
     this.pace = settings.values(replaySettings);
     this.sweep = settings.values(replayCameraSettings);
@@ -80,6 +83,7 @@ export class GoalReplay {
     this.sounds = sounds;
     this.fieldEffects = fieldEffects;
     this.ballTrail = ballTrail;
+    this.particles = particles;
 
     const flow = match.flow;
     flow.goalScored.subscribe((team) => {
@@ -175,6 +179,7 @@ export class GoalReplay {
     this.state = 'playing';
     this.time = this.startTime;
     this.ballTrail.clear();
+    this.particles.clear();
     const events = this.recorder.recordedEvents;
     for (const event of events) {
       if (event.time >= this.startTime) {
@@ -241,6 +246,9 @@ export class GoalReplay {
         this.sounds.play(event.name, event.loudness);
       } else if (event.kind === 'fieldHit') {
         this.fieldEffects.showHit(event.point, event.strength);
+        this.particles.triggerFieldSparks(event.point, event.strength);
+      } else if (event.kind === 'goalExplosion') {
+        this.particles.triggerGoalExplosion(event.origin, event.inwardX, event.color, false);
       } else {
         this.ballTrail.setStyle(event.color, event.heat);
       }

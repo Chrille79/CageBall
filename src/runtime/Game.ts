@@ -5,6 +5,7 @@ import { arenaSettings } from '../content/settings/arena';
 import {
   arenaLookSettings,
   energyFieldSettings,
+  floodlightSettings,
   pictureSettings,
 } from '../content/settings/look';
 import type { LoadProgress } from '../core/loading/LoadProgress';
@@ -17,6 +18,8 @@ import { SoundEffects } from './audio/SoundEffects';
 import { readArenaDimensions } from './arena/arenaDimensions';
 import { ArenaVisuals } from './arena/ArenaVisuals';
 import { EnergyFieldEffects } from './arena/EnergyFieldEffects';
+import { FloodlightTowers } from './arena/FloodlightTowers';
+import { ArenaParticles } from './effects/ArenaParticles';
 import { MatchEffects } from './effects/MatchEffects';
 import { GoalReplay } from './replay/GoalReplay';
 import { ReplayRecorder } from './replay/ReplayRecorder';
@@ -109,19 +112,21 @@ export async function startGame(
   const fieldEffects = new EnergyFieldEffects(settings);
   const colliders = new ArenaColliders(physics);
   const visuals = new ArenaVisuals(settings, fieldEffects.nodes);
+  const towers = new FloodlightTowers(settings);
   const ball = new Ball(settings, physics, (handle) => colliders.surfaceOf(handle));
   const camera = new MatchCamera(settings, ball);
   const sky = new NightSky(settingUniforms(settings, pictureSettings));
   const lighting = new Lighting(settings);
   const picture = new Picture(settings, renderer, scene, camera.camera);
-  scene.add(sky.mesh, lighting.group, visuals.group, ball.mesh);
+  scene.add(sky.mesh, lighting.group, visuals.group, towers.group, ball.mesh);
 
   // Both teams, with the computer steering everyone the person does not.
   const match = new Match(settings, physics, ball, characters);
   const ballTrail = new BallTrail(settings, match, ball);
+  const particles = new ArenaParticles(settings, match, ball);
   const rumble = new GamepadRumble(settings, match, ball);
   const music = new BackgroundMusic(settings, match);
-  scene.add(match.group, ballTrail.mesh);
+  scene.add(match.group, ballTrail.mesh, particles.group);
 
   // The people who play. They are put together when a match starts, from the picks in the lobby.
   interface Person {
@@ -266,6 +271,9 @@ export async function startGame(
   });
   ball.energyFieldHit.subscribe(({ info, point }) => recorder.recordFieldHit(point, info.strength));
   ballTrail.styled.subscribe(({ color, heat }) => recorder.recordTrail(color, heat));
+  particles.goalExploded.subscribe(({ origin, inwardX, color }) =>
+    recorder.recordGoalExplosion(origin, inwardX, color),
+  );
   const replay = new GoalReplay(
     settings,
     match,
@@ -275,25 +283,35 @@ export async function startGame(
     sounds,
     fieldEffects,
     ballTrail,
+    particles,
   );
   replay.playbackStarted.subscribe(() => hud.hideBanner());
 
   // The arena is rebuilt at most once per frame, however many sliders moved.
   let collidersAreStale = true;
   let visualsAreStale = true;
+  let towersAreStale = true;
   settings.changed.subscribe(({ groupId, key }) => {
     if (groupId === arenaSettings.id) {
       collidersAreStale = true;
       visualsAreStale = true;
-    } else if (
-      groupId === arenaLookSettings.id ||
-      (groupId === energyFieldSettings.id && key === 'hexSize')
-    ) {
+      towersAreStale = true;
+    } else if (groupId === arenaLookSettings.id) {
       visualsAreStale = true;
+      if (key === 'boardThickness' || key === 'platformMargin') {
+        towersAreStale = true;
+      }
+    } else if (groupId === energyFieldSettings.id && key === 'hexSize') {
+      visualsAreStale = true;
+    } else if (
+      groupId === floodlightSettings.id &&
+      (key === 'height' || key === 'beamLength' || key === 'beamSpread')
+    ) {
+      towersAreStale = true;
     }
   });
   const rebuildArena = (): void => {
-    if (!collidersAreStale && !visualsAreStale) {
+    if (!collidersAreStale && !visualsAreStale && !towersAreStale) {
       return;
     }
 
@@ -304,8 +322,12 @@ export async function startGame(
     if (visualsAreStale) {
       visuals.rebuild(dimensions);
     }
+    if (towersAreStale) {
+      towers.rebuild(dimensions);
+    }
     collidersAreStale = false;
     visualsAreStale = false;
+    towersAreStale = false;
   };
 
   const input = new ButtonInput(window);
@@ -430,8 +452,9 @@ export async function startGame(
       camera.update(frameTime);
       effects.shakeCamera(camera.camera);
     }
-    const trailTime = replay.showsReplay ? replayTime : replay.freezesMatch ? 0 : gameTime;
-    ballTrail.update(trailTime, camera.camera.position, !replay.showsReplay);
+    const effectTime = replay.showsReplay ? replayTime : replay.freezesMatch ? 0 : gameTime;
+    ballTrail.update(effectTime, camera.camera.position, !replay.showsReplay);
+    particles.update(effectTime, !replay.showsReplay);
     rumble.update(frameTime);
     sky.follow(camera.camera);
     const touchPerson = people.find((person) => person.device === TOUCH);

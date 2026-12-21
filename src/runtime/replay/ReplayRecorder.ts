@@ -15,11 +15,12 @@ const TRANSFORM_SIZE = 7;
 
 const scratch = new Quaternion();
 
-/** Something that happened that a replay shows again: a sound, a field hit, or a trail change. */
+/** Something that happened that a replay shows again: a sound, a field hit, a trail change, or a goal explosion. */
 export type ReplayEvent =
   | { readonly time: number; readonly kind: 'sound'; readonly name: SoundName; readonly loudness: number }
   | { readonly time: number; readonly kind: 'fieldHit'; readonly point: Vec3; readonly strength: number }
-  | { readonly time: number; readonly kind: 'trail'; readonly color: Rgb; readonly heat: number };
+  | { readonly time: number; readonly kind: 'trail'; readonly color: Rgb; readonly heat: number }
+  | { readonly time: number; readonly kind: 'goalExplosion'; readonly origin: Vec3; readonly inwardX: number; readonly color: Rgb };
 
 /**
  * Remembers how everything looked during the last seconds of play: where the ball and every
@@ -139,6 +140,19 @@ export class ReplayRecorder {
   recordTrail(color: Rgb, heat: number): void {
     if (!this.paused) {
       this.events.push({ time: this.clock, kind: 'trail', color, heat });
+    }
+  }
+
+  /** Remembers a goal explosion so the replay plays the same burst and shockwave in slow motion. */
+  recordGoalExplosion(origin: Vec3, inwardX: number, color: Rgb): void {
+    if (!this.paused) {
+      this.events.push({
+        time: this.clock,
+        kind: 'goalExplosion',
+        origin: { ...origin },
+        inwardX,
+        color,
+      });
     }
   }
 

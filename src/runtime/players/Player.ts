@@ -81,6 +81,7 @@ export class Player implements BallHolder {
 
   private moveInput: Vec3 = { x: 0, y: 0, z: 0 };
   private sprint = false;
+  private sprintingNow = false;
   private tackleDirection: Vec3 = { x: 0, y: 0, z: 1 };
   private lastDiveSide: DiveSide = 'left';
   private lastPassLofted = false;
@@ -175,6 +176,11 @@ export class Player implements BallHolder {
 
   get hasBall(): boolean {
     return this.logic.hasBall;
+  }
+
+  /** True while the player is actively sprinting with stamina left. */
+  get isSprinting(): boolean {
+    return this.sprintingNow;
   }
 
   /** Which way, seen from the goalkeeper, the latest dive went. */
@@ -404,6 +410,19 @@ export class Player implements BallHolder {
     }
   }
 
+  /** Adds an instant velocity kick to the player (for example from a goal explosion shockwave). */
+  push(velocity: Vec3): void {
+    const current = this.body.linvel();
+    this.body.setLinvel(
+      {
+        x: current.x + velocity.x,
+        y: Math.max(current.y, velocity.y),
+        z: current.z + velocity.z,
+      },
+      true,
+    );
+  }
+
   /** Moves the player to a new place at once, standing still and without the ball. Used at kickoff. */
   teleport(position: Vec3, yaw: number): void {
     this.logic.dropBall();
@@ -480,6 +499,7 @@ export class Player implements BallHolder {
       deltaTime,
       this.sprint && running && this.logic.state === PlayerState.Ready,
     );
+    this.sprintingNow = sprinting;
 
     const velocity = this.body.linvel();
     let flat: Vec3 = { x: velocity.x, y: 0, z: velocity.z };
